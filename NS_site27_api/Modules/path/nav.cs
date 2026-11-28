@@ -1,6 +1,6 @@
-﻿using Exiled.API.Features;
-using Interactables.Interobjects;
+﻿using Interactables.Interobjects;
 using Interactables.Interobjects.DoorUtils;
+using LabApi.Features.Wrappers;
 using MapGeneration;
 using MEC;
 using System;
@@ -9,7 +9,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 using ElevatorDoor = Interactables.Interobjects.ElevatorDoor;
-
+using Logger = LabApi.Features.Console.Logger;
 namespace Next_generationSite_27.UnionP
 {
     public enum NearestRoomsMode
@@ -39,7 +39,7 @@ namespace Next_generationSite_27.UnionP
         public bool TryGetNode(Room room, out RoomNode node)
         {
             node = null;
-            return room?.Identifier != null && Nodes.TryGetValue(room.Identifier, out node);
+            return room?.Base != null && Nodes.TryGetValue(room.Base, out node);
         }
 
         public bool TryGetNode(RoomIdentifier identifier, out RoomNode node)
@@ -100,22 +100,22 @@ namespace Next_generationSite_27.UnionP
 
         private IEnumerator<float> _BuildRoutine()
         {
-            Log.Info("[RoomGraph] building...");
+            Logger.Info("[RoomGraph] building...");
 
-            Room[] rooms = Room.List.Where(r => r != null && r.Identifier != null).ToArray();
+            Room[] rooms = Room.List.Where(r => r != null && r.Base != null).ToArray();
 
-            var nodes = new Dictionary<RoomIdentifier, RoomNode>(rooms.Length);
+            Dictionary<RoomIdentifier, RoomNode> nodes = new(rooms.Length);
 
             int batch = 0;
             foreach (Room room in rooms)
             {
-                if (nodes.ContainsKey(room.Identifier))
+                if (nodes.ContainsKey(room.Base))
                 {
-                    Log.Warn($"[RoomGraph] duplicate RoomIdentifier for {room.Name} - skipping.");
+                    Logger.Warn($"[RoomGraph] duplicate RoomIdentifier for {room.Name} - skipping.");
                     continue;
                 }
 
-                nodes[room.Identifier] = new RoomNode(room);
+                nodes[room.Base] = new RoomNode(room);
 
                 if (++batch % BatchSize == 0)
                 {
@@ -125,12 +125,12 @@ namespace Next_generationSite_27.UnionP
 
             if (nodes.Count != rooms.Length)
             {
-                Log.Error($"[RoomGraph] node count mismatch: {rooms.Length} source rooms produced " +
+                Logger.Error($"[RoomGraph] node count mismatch: {rooms.Length} source rooms produced " +
                           $"{nodes.Count} nodes. {rooms.Length - nodes.Count} room(s) were lost.");
             }
             else
             {
-                Log.Debug($"[RoomGraph] {nodes.Count} nodes from {rooms.Length} source rooms " +
+                Logger.Debug($"[RoomGraph] {nodes.Count} nodes from {rooms.Length} source rooms " +
                           $"({RoomIdentifier.AllRoomIdentifiers.Count} identifiers registered).");
             }
 
@@ -138,7 +138,7 @@ namespace Next_generationSite_27.UnionP
 
             Dictionary<RoomIdentifier, RoomNode> byIdentifier = nodes;
 
-            var connected = new HashSet<RoomPair>();
+            HashSet<RoomPair> connected = new();
             int doorEdges = 0, connectorEdges = 0, elevatorEdges = 0, transitionEdges = 0;
 
             batch = 0;
@@ -181,7 +181,7 @@ namespace Next_generationSite_27.UnionP
                 }
             }
 
-            var shafts = new Dictionary<ElevatorGroup, List<ElevatorDoor>>();
+            Dictionary<ElevatorGroup, List<ElevatorDoor>> shafts = new();
             foreach (DoorVariant door in DoorVariant.AllDoors
                                                     .Where(d => d != null)
                                                     .OrderBy(d => d.GetInstanceID()))
@@ -239,7 +239,7 @@ namespace Next_generationSite_27.UnionP
                 batch = 0;
                 foreach (Room room in rooms)
                 {
-                    if (!nodes.TryGetValue(room.Identifier, out RoomNode nodeA))
+                    if (!nodes.TryGetValue(room.Base, out RoomNode nodeA))
                     {
                         continue;
                     }
@@ -249,7 +249,7 @@ namespace Next_generationSite_27.UnionP
                         continue;
                     }
 
-                    IEnumerable<Room> neighbours = room.NearestRooms;
+                    IEnumerable<Room> neighbours = (IEnumerable<Room>)room.ConnectedRooms;
                     if (neighbours == null)
                     {
                         continue;
@@ -257,18 +257,18 @@ namespace Next_generationSite_27.UnionP
 
                     foreach (Room neighbour in neighbours)
                     {
-                        if (neighbour == null || neighbour.Identifier == null ||
-                            neighbour.Identifier == room.Identifier)
+                        if (neighbour == null || neighbour.Base == null ||
+                            neighbour.Base == room.Base)
                         {
                             continue;
                         }
 
-                        if (!nodes.TryGetValue(neighbour.Identifier, out RoomNode nodeB))
+                        if (!nodes.TryGetValue(neighbour.Base, out RoomNode nodeB))
                         {
                             continue;
                         }
 
-                        var pair = new RoomPair(room.Identifier, neighbour.Identifier);
+                        RoomPair pair = new(room.Base, neighbour.Base);
                         if (!connected.Add(pair))
                         {
                             continue;
@@ -276,12 +276,12 @@ namespace Next_generationSite_27.UnionP
 
                         Vector3 mid = (room.Position + neighbour.Position) * 0.5f;
 
-                        if (!TryResolveConnectionPoint(mid, room.Identifier, neighbour.Identifier,
+                        if (!TryResolveConnectionPoint(mid, room.Base, neighbour.Base,
                                                        out Vector3 point))
                         {
                             _ = connected.Remove(pair);
                             rejected++;
-                            Log.Debug($"[RoomGraph] failed link {room.Name} <-> " +
+                            Logger.Debug($"[RoomGraph] failed link {room.Name} <-> " +
                                       $"{neighbour.Name}: midpoint {mid} not walkable");
                             continue;
                         }
@@ -291,7 +291,7 @@ namespace Next_generationSite_27.UnionP
                         nodeB.Edges.Add(new RoomEdge(nodeB, nodeA, null, RoomEdgeType.Transition, point, linkId));
                         transitionEdges++;
 
-                        Log.Debug($"[RoomGraph] link: {room.Name} <-> {neighbour.Name} at {point}");
+                        Logger.Debug($"[RoomGraph] link: {room.Name} <-> {neighbour.Name} at {point}");
                     }
 
                     if (nodeA.Edges.Count > 0)
@@ -312,7 +312,7 @@ namespace Next_generationSite_27.UnionP
 
             foreach (RoomNode n in isolatedNodes)
             {
-                Log.Warn($"[RoomGraph] i room: {n.Room.Name} ({n.Room.Type}) at {n.Position}");
+                Logger.Warn($"[RoomGraph] i room: {n.Room.Name} at {n.Position}");
             }
 
             OnBuilt?.Invoke();
@@ -410,7 +410,8 @@ namespace Next_generationSite_27.UnionP
                 return null;
             }
 
-            var rooms = new List<Room> { start };
+            List<Room> rooms = new()
+            { start };
             foreach (RoomEdge edge in edges)
             {
                 rooms.Add(edge.To.Room);
@@ -423,13 +424,13 @@ namespace Next_generationSite_27.UnionP
         {
             if (start == null || end == null)
             {
-                Log.Debug("[RoomGraph] GetRoomEdgePath: start or end is null.");
+                Logger.Debug("[RoomGraph] GetRoomEdgePath: start or end is null.");
                 return null;
             }
 
             if (!Built)
             {
-                Log.Warn($"[RoomGraph] GetRoomEdgePath called before the graph finished building " +
+                Logger.Warn($"[RoomGraph] GetRoomEdgePath called before the graph finished building " +
                          $"(nodes={Nodes.Count}, building={_building}).");
                 return null;
             }
@@ -441,13 +442,13 @@ namespace Next_generationSite_27.UnionP
 
             if (!TryGetNode(start, out RoomNode s))
             {
-                Log.Warn($"[RoomGraph] start room '{start.Name}' is not in the graph.");
+                Logger.Warn($"[RoomGraph] start room '{start.Name}' is not in the graph.");
                 return null;
             }
 
             if (!TryGetNode(end, out RoomNode e))
             {
-                Log.Warn($"[RoomGraph] target room '{end.Name}' is not in the graph.");
+                Logger.Warn($"[RoomGraph] target room '{end.Name}' is not in the graph.");
                 return null;
             }
 
@@ -458,10 +459,10 @@ namespace Next_generationSite_27.UnionP
 
             passable ??= IsEdgePassable;
 
-            var open = new FastPriorityQueue<RoomNode>();
-            var came = new Dictionary<RoomNode, RoomEdge>(Nodes.Count);
-            var g = new Dictionary<RoomNode, float>(Nodes.Count) { [s] = 0f };
-            var visited = new HashSet<RoomNode>();
+            FastPriorityQueue<RoomNode> open = new();
+            Dictionary<RoomNode, RoomEdge> came = new(Nodes.Count);
+            Dictionary<RoomNode, float> g = new(Nodes.Count) { [s] = 0f };
+            HashSet<RoomNode> visited = new();
 
             open.Enqueue(s, Vector3.Distance(s.Position, e.Position));
 
@@ -509,17 +510,18 @@ namespace Next_generationSite_27.UnionP
                 }
             }
 
-            Log.Debug($"[RoomGraph] no route from '{start.Name}' to '{end.Name}'.");
+            Logger.Debug($"[RoomGraph] no route from '{start.Name}' to '{end.Name}'.");
             return null;
         }
 
         private static List<RoomEdge> ReconstructEdgePath(
             Dictionary<RoomNode, RoomEdge> came, RoomNode end, RoomNode start)
         {
-            var path = new Stack<RoomEdge>();
+            Stack<RoomEdge> path = new();
             RoomNode current = end;
 
-            var guard = new HashSet<RoomNode> { current };
+            HashSet<RoomNode> guard = new()
+            { current };
 
             while (came.TryGetValue(current, out RoomEdge edge))
             {
@@ -560,7 +562,7 @@ namespace Next_generationSite_27.UnionP
 
         public override string ToString()
         {
-            return Room != null ? $"{Room.Name} ({Room.Type})" : "<null>";
+            return Room != null ? $"{Room.Name}" : "<null>";
         }
     }
 
@@ -579,8 +581,8 @@ namespace Next_generationSite_27.UnionP
 
         public DoorVariant DoorBase { get; }
 
-        public Exiled.API.Features.Doors.Door Door =>
-            DoorBase == null ? null : Exiled.API.Features.Doors.Door.Get(DoorBase);
+        public Door Door =>
+            DoorBase == null ? null : Door.Get(DoorBase);
 
         public RoomEdgeType Type { get; }
 
@@ -691,7 +693,7 @@ namespace Next_generationSite_27.UnionP
             }
 
             T top = _heap[0].item;
-            var last = _heap[_heap.Count - 1];
+            (T item, float prio) last = _heap[_heap.Count - 1];
             _heap.RemoveAt(_heap.Count - 1);
 
             if (_heap.Count == 0)

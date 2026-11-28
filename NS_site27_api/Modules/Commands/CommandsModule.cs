@@ -1,10 +1,11 @@
 using CommandSystem;
-using Exiled.API.Enums;
-using Exiled.API.Features;
-using Exiled.API.Features.Roles;
+
+using LabApi.Features.Wrappers;
+
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MessageModule;
 using PlayerRoles;
+using PlayerRoles.PlayableScps.Scp3114;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,14 +33,14 @@ namespace NS_site27_api.Modules.Commands
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            var player = Player.Get(sender);
+            Player player = Player.Get(sender);
             if (player == null)
             {
                 response = "Failed to find sender.";
                 return false;
             }
 
-            if (!player.IsScp)
+            if (!player.IsSCP)
             {
                 response = "You are not an SCP.";
                 return false;
@@ -51,14 +52,14 @@ namespace NS_site27_api.Modules.Commands
                 return false;
             }
 
-            var target = GetRoleFromScpNumber(arguments.At(0));
+            RoleTypeId target = GetRoleFromScpNumber(arguments.At(0));
             if (target == RoleTypeId.None)
             {
                 response = "Invalid SCP!";
                 return false;
             }
 
-            var scpList = Player.Enumerable.Where(p => p.IsScp).ToList();
+            var scpList = Player.ReadyList.Where(p => p.IsSCP).ToList();
             CommandsModule.ScpsChangeRequests.Add(new ScpChangeRequest
             {
                 From = player,
@@ -67,9 +68,9 @@ namespace NS_site27_api.Modules.Commands
 
             foreach (var scp in scpList)
             {
-                if (scp.Role.Type == target)
+                if (scp.Role == target)
                 {
-                    scp.AddHint("SwapScp", 10f, x => new MsgUpdateResult() { Content = $"<size=29><color=yellow>{player.DisplayNickname}想要与你交换SCP,控制台: .ScpArgee 同意</color></size>", Title = "SCP交换", NoticeCircleColor = Color.green }, PriorityLevel.Medium);
+                    scp.AddHint("SwapScp", 10f, x => new MsgUpdateResult() { Content = $"<size=29><color=yellow>{player.ReferenceHub.nicknameSync.DisplayName}想要与你交换SCP,控制台: .ScpArgee 同意</color></size>", Title = "SCP交换", NoticeCircleColor = Color.green }, PriorityLevel.Medium);
 
                 }
             }
@@ -103,14 +104,14 @@ namespace NS_site27_api.Modules.Commands
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            var player = Player.Get(sender);
+            Player player = Player.Get(sender);
             if (player == null)
             {
                 response = "Failed to find sender.";
                 return false;
             }
 
-            var waitForChange = CommandsModule.ScpsChangeRequests.Where(r => r.To == player.Role).ToList();
+            List<ScpChangeRequest> waitForChange = CommandsModule.ScpsChangeRequests.Where(r => r.To == player.Role).ToList();
             if (waitForChange.Count == 0)
             {
                 response = "No one wants to swap with you.";
@@ -119,14 +120,14 @@ namespace NS_site27_api.Modules.Commands
 
             if (arguments.Count >= 1)
             {
-                var target = GetRoleFromScpNumber(arguments.At(0));
+                RoleTypeId target = GetRoleFromScpNumber(arguments.At(0));
                 if (target == RoleTypeId.None)
                 {
                     response = "Invalid SCP!";
                     return false;
                 }
 
-                var req = waitForChange.FirstOrDefault(r => r.From.Role == target);
+                ScpChangeRequest req = waitForChange.FirstOrDefault(r => r.From.Role == target);
                 if (req.From != null)
                 {
                     SwapRoles(req.From, player);
@@ -135,7 +136,7 @@ namespace NS_site27_api.Modules.Commands
             }
             else
             {
-                var req = waitForChange[0];
+                ScpChangeRequest req = waitForChange[0];
                 SwapRoles(req.From, player);
                 _ = CommandsModule.ScpsChangeRequests.RemoveAll(r => Equals(r, req));
             }
@@ -146,17 +147,17 @@ namespace NS_site27_api.Modules.Commands
 
         private void SwapRoles(Player a, Player b)
         {
-            var prePos = a.Position;
+            Vector3 prePos = a.Position;
             var preHp = a.Health;
             var preShield = a.HumeShield;
-            var preRole = a.Role;
+            RoleTypeId preRole = a.Role;
 
-            a.RoleManager.ServerSetRole(b.Role, RoleChangeReason.Respawn, RoleSpawnFlags.AssignInventory);
+            a.ReferenceHub.roleManager.ServerSetRole(b.Role, RoleChangeReason.Respawn, RoleSpawnFlags.AssignInventory);
             a.Position = b.Position;
             a.Health = b.Health;
             a.HumeShield = b.HumeShield;
 
-            b.RoleManager.ServerSetRole(preRole, RoleChangeReason.Respawn, RoleSpawnFlags.AssignInventory);
+            b.ReferenceHub.roleManager.ServerSetRole(preRole, RoleChangeReason.Respawn, RoleSpawnFlags.AssignInventory);
             b.Position = prePos;
             b.Health = preHp;
             b.HumeShield = preShield;
@@ -186,7 +187,7 @@ namespace NS_site27_api.Modules.Commands
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            var player = Player.Get(sender);
+            Player player = Player.Get(sender);
             if (player == null)
             {
                 response = "Failed to find sender.";
@@ -200,27 +201,6 @@ namespace NS_site27_api.Modules.Commands
             return true;
         }
     }
-    [CommandHandler(typeof(RemoteAdminCommandHandler))]
-    [CommandHandler(typeof(ClientCommandHandler))]
-    public class DanceCommand : ICommand
-    {
-        public string Command => "dance";
-
-        public string[] Aliases => new[] { "" };
-
-        public string Description => "";
-
-        public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
-        {
-            response = "done!\n";
-            var p = Player.Get(sender);
-            if (p.Role is Scp3114Role s3114)
-            {
-                s3114.StartDancing(DanceType.RunningMan);
-            }
-            return true;
-        }
-    }
     [CommandHandler(typeof(ClientCommandHandler))]
     public class KillCommand : ICommand, IUsageProvider
     {
@@ -231,14 +211,14 @@ namespace NS_site27_api.Modules.Commands
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            var player = Player.Get(sender);
+            Player player = Player.Get(sender);
             if (player == null)
             {
                 response = "Failed to find sender.";
                 return false;
             }
 
-            player.Kill("Suicide");
+            _ = player.Kill("Suicide");
 
             response = "Success.";
             return true;

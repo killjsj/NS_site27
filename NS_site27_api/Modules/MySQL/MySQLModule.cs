@@ -1,9 +1,10 @@
-using Exiled.API.Features;
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Threading.Tasks;
 using UnityEngine;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Modules.MySQL
 {
@@ -19,17 +20,17 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using (var conn = new MySqlConnection(_connectionString))
+                using (MySqlConnection conn = new(_connectionString))
                 {
                     await conn.OpenAsync();
                 }
                 Connected = true;
-                Log.Info("Database connected.");
+                Logger.Info("Database connected.");
             }
             catch (Exception ex)
             {
                 Connected = false;
-                Log.Error($"Database Connection failed: {ex}");
+                Logger.Error($"Database Connection failed: {ex}");
             }
         }
 
@@ -47,12 +48,12 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(query, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(query, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 await conn.OpenAsync();
 
-                using var reader = await cmd.ExecuteReaderAsync();
+                using DbDataReader reader = await cmd.ExecuteReaderAsync();
                 if (await reader.ReadAsync())
                 {
                     int uidOrd = reader.GetOrdinal("uid");
@@ -78,7 +79,7 @@ namespace NS_site27_api.Modules.MySQL
                     return (uid, name, exp, expMul, point, ipStr, lastTime, totalDur, todayDur);
                 }
             }
-            catch (Exception ex) { Log.Error($"QueryUser error: {ex}"); }
+            catch (Exception ex) { Logger.Error($"QueryUser error: {ex}"); }
 
             return (0, null, 0, null, 0, null, null, null, null);
         }
@@ -94,12 +95,12 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(query, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(query, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 await conn.OpenAsync();
 
-                using var reader = await cmd.ExecuteReaderAsync();
+                using DbDataReader reader = await cmd.ExecuteReaderAsync();
                 if (await reader.ReadAsync())
                 {
                     int killsOrd = reader.GetOrdinal("total_kills");
@@ -113,7 +114,7 @@ namespace NS_site27_api.Modules.MySQL
                     return (kills, deaths, escapes);
                 }
             }
-            catch (Exception ex) { Log.Error($"QueryPlayerStats error: {ex}"); }
+            catch (Exception ex) { Logger.Error($"QueryPlayerStats error: {ex}"); }
 
             return (0, 0, 0);
         }
@@ -126,7 +127,7 @@ namespace NS_site27_api.Modules.MySQL
             }
 
 
-            var current = await QueryPlayerStatsAsync(userid);
+            (int TotalKills, int TotalDeaths, int TotalEscapes) current = await QueryPlayerStatsAsync(userid);
             int kills = TotalKills == -1 ? current.TotalKills : TotalKills;
             int deaths = TotalDeaths == -1 ? current.TotalDeaths : TotalDeaths;
             int escapes = TotalEscapes == -1 ? current.TotalEscapes : TotalEscapes;
@@ -140,8 +141,8 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(sql, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(sql, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 _ = cmd.Parameters.AddWithValue("@kills", kills);
                 _ = cmd.Parameters.AddWithValue("@deaths", deaths);
@@ -149,7 +150,7 @@ namespace NS_site27_api.Modules.MySQL
                 await conn.OpenAsync();
                 _ = await cmd.ExecuteNonQueryAsync();
             }
-            catch (Exception ex) { Log.Error($"UpdatePlayerStat error: {ex}"); }
+            catch (Exception ex) { Logger.Error($"UpdatePlayerStat error: {ex}"); }
         }
 
         public async Awaitable UpdateAsync(string userid, string name = null, int experience = -1, double? expMultiplier = null,
@@ -160,7 +161,7 @@ namespace NS_site27_api.Modules.MySQL
                 return;
             }
 
-            var p = await QueryUserAsync(userid);
+            (int uid, string name, int experience, double? expMultiplier, int point, string ip, DateTime? last_time, TimeSpan? total_duration, TimeSpan? today_duration) p = await QueryUserAsync(userid);
             name ??= p.name;
             point = point == -1 ? p.point : point;
             experience = experience == -1 ? p.experience : experience;
@@ -186,8 +187,8 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(sql, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(sql, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 _ = cmd.Parameters.AddWithValue("@name", (object)name ?? DBNull.Value);
                 _ = cmd.Parameters.AddWithValue("@experience", experience);
@@ -200,7 +201,7 @@ namespace NS_site27_api.Modules.MySQL
                 await conn.OpenAsync();
                 _ = await cmd.ExecuteNonQueryAsync();
             }
-            catch (Exception ex) { Log.Error($"Update error: {ex}"); }
+            catch (Exception ex) { Logger.Error($"Update error: {ex}"); }
         }
 
         public async Awaitable InsertChatLogAsync(string userid, string name, string message, string channel, string port)
@@ -215,8 +216,8 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(sql, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(sql, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 _ = cmd.Parameters.AddWithValue("@name", name ?? "");
                 _ = cmd.Parameters.AddWithValue("@message", message ?? "");
@@ -226,7 +227,7 @@ namespace NS_site27_api.Modules.MySQL
                 await conn.OpenAsync();
                 _ = await cmd.ExecuteNonQueryAsync();
             }
-            catch (Exception ex) { Log.Error($"InsertChatLog: {ex}"); }
+            catch (Exception ex) { Logger.Error($"InsertChatLog: {ex}"); }
         }
 
         public async Task<int> CountUserViolationsAsync(string userid)
@@ -240,8 +241,8 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(sql, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(sql, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 await conn.OpenAsync();
                 var result = await cmd.ExecuteScalarAsync();
@@ -249,7 +250,7 @@ namespace NS_site27_api.Modules.MySQL
             }
             catch (Exception ex)
             {
-                Log.Error($"CountUserViolations: {ex}");
+                Logger.Error($"CountUserViolations: {ex}");
                 return 0;
             }
         }
@@ -257,7 +258,7 @@ namespace NS_site27_api.Modules.MySQL
         public async Task<List<(string issuer_name, string issuer_userid, string name, string userid, string reason,
             DateTime start_time, DateTime end_time, string port)>> QueryAllBanAsync(string userid)
         {
-            var bans = new List<(string, string, string, string, string, DateTime, DateTime, string)>();
+            List<(string, string, string, string, string, DateTime, DateTime, string)> bans = new();
             if (!Connected)
             {
                 return bans;
@@ -269,12 +270,12 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(query, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(query, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 await conn.OpenAsync();
 
-                using var reader = await cmd.ExecuteReaderAsync();
+                using DbDataReader reader = await cmd.ExecuteReaderAsync();
                 int issuerNameOrd = reader.GetOrdinal("issuer_name");
                 int issuerUserIdOrd = reader.GetOrdinal("issuer_userid");
                 int nameOrd = reader.GetOrdinal("name");
@@ -298,7 +299,7 @@ namespace NS_site27_api.Modules.MySQL
                     ));
                 }
             }
-            catch (Exception ex) { Log.Error($"查询所有封禁记录失败: {ex}"); }
+            catch (Exception ex) { Logger.Error($"查询所有封禁记录失败: {ex}"); }
             return bans;
         }
 
@@ -316,8 +317,8 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(sql, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(sql, conn);
                 _ = cmd.Parameters.AddWithValue("@issuer_name", issuer_name ?? "Unknown");
                 _ = cmd.Parameters.AddWithValue("@issuer_userid", issuer_userid ?? "Unknown");
                 _ = cmd.Parameters.AddWithValue("@name", name ?? "Unknown");
@@ -332,7 +333,7 @@ namespace NS_site27_api.Modules.MySQL
             }
             catch (Exception ex)
             {
-                Log.Error($"InsertBanRecord: {ex}");
+                Logger.Error($"InsertBanRecord: {ex}");
 
                 return false;
             }
@@ -353,12 +354,12 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(sql, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(sql, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 await conn.OpenAsync();
 
-                using var reader = await cmd.ExecuteReaderAsync();
+                using DbDataReader reader = await cmd.ExecuteReaderAsync();
                 if (await reader.ReadAsync())
                 {
                     int issuerNameOrd = reader.GetOrdinal("issuer_name");
@@ -383,7 +384,7 @@ namespace NS_site27_api.Modules.MySQL
                     );
                 }
             }
-            catch (Exception ex) { Log.Error($"QueryBan: {ex}"); }
+            catch (Exception ex) { Logger.Error($"QueryBan: {ex}"); }
 
 
             return null;
@@ -391,7 +392,7 @@ namespace NS_site27_api.Modules.MySQL
 
         public async Task<List<(string player_name, string port, string permissions, DateTime expiration, bool permanent, string notes)>> QueryAdminAsync(string userid)
         {
-            var result = new List<(string, string, string, DateTime, bool, string)>();
+            List<(string, string, string, DateTime, bool, string)> result = new();
             if (!Connected || string.IsNullOrEmpty(userid))
             {
                 return result;
@@ -406,12 +407,12 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(sql, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(sql, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 await conn.OpenAsync();
 
-                using var reader = await cmd.ExecuteReaderAsync();
+                using DbDataReader reader = await cmd.ExecuteReaderAsync();
                 int nameOrd = reader.GetOrdinal("player_name");
                 int portOrd = reader.GetOrdinal("port");
                 int permOrd = reader.GetOrdinal("permissions");
@@ -431,7 +432,7 @@ namespace NS_site27_api.Modules.MySQL
                     ));
                 }
             }
-            catch (Exception ex) { Log.Error($"QueryAdmin: {ex}"); }
+            catch (Exception ex) { Logger.Error($"QueryAdmin: {ex}"); }
 
 
             return result;
@@ -439,7 +440,7 @@ namespace NS_site27_api.Modules.MySQL
 
         public async Task<List<(string player_name, string badge, string color, DateTime expiration_date, bool is_permanent, string notes)>> QueryBadgeAsync(string userid)
         {
-            var badges = new List<(string, string, string, DateTime, bool, string)>();
+            List<(string, string, string, DateTime, bool, string)> badges = new();
             if (!Connected)
             {
                 return badges;
@@ -453,12 +454,12 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(query, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(query, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid);
                 await conn.OpenAsync();
 
-                using var reader = await cmd.ExecuteReaderAsync();
+                using DbDataReader reader = await cmd.ExecuteReaderAsync();
                 int nameOrd = reader.GetOrdinal("player_name");
                 int badgeOrd = reader.GetOrdinal("badge");
                 int colorOrd = reader.GetOrdinal("color");
@@ -478,7 +479,7 @@ namespace NS_site27_api.Modules.MySQL
                     ));
                 }
             }
-            catch (Exception ex) { Log.Error($"查询用户 {userid} 的徽章失败: {ex}"); }
+            catch (Exception ex) { Logger.Error($"查询用户 {userid} 的徽章失败: {ex}"); }
 
 
             return badges;
@@ -498,8 +499,8 @@ namespace NS_site27_api.Modules.MySQL
 
             try
             {
-                using var conn = new MySqlConnection(_connectionString);
-                using var cmd = new MySqlCommand(sql, conn);
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(sql, conn);
                 _ = cmd.Parameters.AddWithValue("@userid", userid ?? "");
                 _ = cmd.Parameters.AddWithValue("@name", name ?? "");
                 _ = cmd.Parameters.AddWithValue("@operation_time", DateTime.Now);
@@ -511,7 +512,7 @@ namespace NS_site27_api.Modules.MySQL
                 await conn.OpenAsync();
                 _ = await cmd.ExecuteNonQueryAsync();
             }
-            catch (Exception ex) { Log.Error($"LogAdminPermission: {ex}"); }
+            catch (Exception ex) { Logger.Error($"LogAdminPermission: {ex}"); }
         }
 
         public void Close() { Connected = false; }

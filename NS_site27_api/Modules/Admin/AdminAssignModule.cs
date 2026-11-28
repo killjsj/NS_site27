@@ -1,5 +1,7 @@
-﻿using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
+﻿using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Console;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MySQL;
 using System;
@@ -18,30 +20,36 @@ namespace NS_site27_api.Modules.Admin
         public static Dictionary<Player, UserGroup> CachedGroups = new();
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Player.Verified -= Player_Verified;
+            PlayerEvents.Joined -= Player_Verified;
 
         }
 
         public override void OnEnable()
         {
-            Exiled.Events.Handlers.Player.Verified += Player_Verified;
+            PlayerEvents.Joined += Player_Verified;
         }
-        public static async void Player_Verified(VerifiedEventArgs ev)
+        public static async void Player_Verified(PlayerJoinedEventArgs ev)
         {
             try
             {
+                Player player = Player.Get(ev.Player.ReferenceHub);
+                if (player == null)
+                {
+                    return;
+                }
+
                 if (sql == null)
                 {
                     return;
                 }
 
-                var PA = await sql.QueryAdminAsync(userid: ev.Player.UserId);
+                List<(string player_name, string port, string permissions, DateTime expiration, bool permanent, string notes)> PA = await sql.QueryAdminAsync(userid: player.UserId);
                 (string player_name, string port, string permissions, DateTime expiration_date, bool is_permanent, string notes)? target = null;
                 if (PA != null)
                 {
                     if (PA.Count > 0)
                     {
-                        foreach (var item in PA)
+                        foreach ((string player_name, string port, string permissions, DateTime expiration, bool permanent, string notes) item in PA)
                         {
                             if (item.port == ServerStatic.ServerPort.ToString() || item.port == "0")
                             {
@@ -52,30 +60,30 @@ namespace NS_site27_api.Modules.Admin
                         }
                         if (target != null)
                         {
-                            var UserGroup = ServerStatic.PermissionsHandler.GetGroup(target.Value.permissions);
+                            UserGroup UserGroup = ServerStatic.PermissionsHandler.GetGroup(target.Value.permissions);
                             if (UserGroup != null)
                             {
 
-                                if (ev.Player.Group == null || (ev.Player.Group != null && ev.Player.Group.KickPower < UserGroup.KickPower))
+                                if (player.ReferenceHub.serverRoles.Group == null || (player.ReferenceHub.serverRoles.Group != null && player.ReferenceHub.serverRoles.KickPower < UserGroup.KickPower))
                                 {
-                                    Log.Info($"pass_player {ev.Player} set group:{UserGroup.Name} due AdminSystem");
-                                    ev.Player.Group = UserGroup.Clone();
-                                    ev.Player.RankName = $"({UserGroup.Name})";
+                                    Logger.Info($"pass_player {player} set group:{UserGroup.Name} due AdminSystem");
+                                    player.ReferenceHub.serverRoles.Group = UserGroup.Clone();
+                                    player.ReferenceHub.serverRoles.Network_myText = $"({UserGroup.Name})";
                                 }
                             }
                             else
                             {
-                                Log.Info($"failed to Set group! target:{target.Value.permissions}");
+                                Logger.Info($"failed to Set group! target:{target.Value.permissions}");
                             }
                         }
                     }
                 }
-                if (ev.Player.Group != null)
+                if (player.ReferenceHub.serverRoles.Group != null)
                 {
-                    CachedGroups[ev.Player] = ev.Player.Group.Clone();
+                    CachedGroups[player] = player.ReferenceHub.serverRoles.Group.Clone();
                 }
             }
-            catch (Exception ex) { Log.Error($"[AdminAssign] Player_Verified: {ex}"); }
+            catch (Exception ex) { Logger.Error($"[AdminAssign] Player_Verified: {ex}"); }
         }
     }
 }

@@ -1,32 +1,39 @@
-﻿using DisplayKit;
-using DisplayKit.Elements;
-using Exiled.API.Enums;
-using Exiled.API.Features;
-using Exiled.API.Features.Items;
-using Exiled.API.Features.Roles;
-using NS_site27_api.Core;
-using NS_site27_api.Core.UI.DisplayKit;
-using NS_site27_api.Extensions;
-using NS_site27_api.Modules.SpawnProtection;
-using PlayerRoles;
-using Respawning;
-using Respawning.Waves;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using UnityEngine;
-using UnityEngine.UIElements;
-using static NS_site27_api.Modules.PlayerManagement.PlayerHUDManager;
-
 namespace NS_site27_api.Modules.PlayerManagement
 {
+    using CustomPlayerEffects;
+    using DisplayKit;
+    using DisplayKit.Elements;
+    using LabApi.Features.Wrappers;
+    using Mysqlx.Connection;
+    using NS_site27_api.Core;
+    using NS_site27_api.Core.UI.DisplayKit;
+    using NS_site27_api.Extensions;
+    using NS_site27_api.Modules.SpawnProtection;
+    using PlayerRoles;
+    using PlayerRoles.PlayableScps.Scp049;
+    using PlayerRoles.PlayableScps.Scp079;
+    using PlayerRoles.PlayableScps.Scp096;
+    using PlayerRoles.PlayableScps.Scp106;
+    using PlayerRoles.PlayableScps.Scp173;
+    using PlayerRoles.PlayableScps.Scp3114;
+    using PlayerRoles.Spectating;
+    using Respawning;
+    using Respawning.Waves;
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text;
+    using System.Threading.Tasks;
+    using UnityEngine;
+    using UnityEngine.UIElements;
+    using static NS_site27_api.Modules.PlayerManagement.PlayerHUDManager;
+    using static RoundSummary;
+    using Logger = LabApi.Features.Console.Logger;
     public class PlayerManagerDisplayKitHUD : DisplayLayer
     {
         public override string Id { get; set; } = "PlayerManager";
 
-        public override void InitNodes(Player target, DisplayCanvas canvas)
+        public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
 
             DisplayElement VisualElement = canvas.AddElement();
@@ -208,22 +215,23 @@ namespace NS_site27_api.Modules.PlayerManagement
             AmmoText
         }
 
-        public override async void Update(Player target, DisplayCanvas canvas)
+        public override async void Update(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
+            Player player = Player.Get(target.ReferenceHub);
             try
             {
-                foreach (var item in canvas.Children)
+                foreach (IDisplayElement item in canvas.Children)
                 {
-                    var name = item.BaseElement.name;
-                    if (Enum.TryParse<PlayerManagerUI>(name, true, out var uiElement))
+                    string name = item.BaseElement.name;
+                    if (Enum.TryParse<PlayerManagerUI>(name, true, out PlayerManagerUI uiElement))
                     {
-                        UpdateOneNode(target, item, uiElement);
+                        UpdateOneNode(player, item, uiElement);
                     }
                 }
             }
             catch (Exception e)
             {
-                Log.Error(e);
+                Logger.Error(e);
             }
         }
         public enum UILocate
@@ -237,7 +245,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         public static event OnBuildWaitingSpawnUI BuildSpawnUIEvent;
         private bool IsNeedRefresh(Player player, PlayerManagerUI ui, string res)
         {
-            return !_contentCache.TryGetValue(player, out var playerCache) || !playerCache.TryGetValue(ui, out var cached) || cached != res;
+            return !_contentCache.TryGetValue(player, out Dictionary<PlayerManagerUI, string> playerCache) || !playerCache.TryGetValue(ui, out string cached) || cached != res;
         }
 
         private void SetCached(Player player, PlayerManagerUI ui, string content)
@@ -255,18 +263,18 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         public async void UpdateOneNode(Player player, IDisplayElement element, PlayerManagerUI re)
         {
-            var name = element.BaseElement.name;
+            string name = element.BaseElement.name;
             try
             {
                 if (element is DisplayText t)
                 {
-                    var res = "";
+                    string res = "";
                     switch (re)
                     {
                         case PlayerManagerUI.ntfText:
-                            if (player.IsDead)
+                            if (!player.IsAlive)
                             {
-                                if (player == null || player.IsAlive || player.Role is not SpectatorRole) { }
+                                if (player == null || player.IsAlive || player.RoleBase is not SpectatorRole) { }
                                 else
                                 {
                                     StringBuilder result = new("");
@@ -287,9 +295,9 @@ namespace NS_site27_api.Modules.PlayerManagement
                             }
                             break;
                         case PlayerManagerUI.chaosText:
-                            if (player.IsDead)
+                            if (!player.IsAlive)
                             {
-                                if (player == null || player.IsAlive || player.Role is not SpectatorRole) { }
+                                if (player == null || player.IsAlive || player.RoleBase is not SpectatorRole) { }
                                 else
                                 {
                                     StringBuilder result = new("");
@@ -309,7 +317,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                             }
                             break;
                         case PlayerManagerUI.DiedTeamText:
-                            if (player.IsDead)
+                            if (!player.IsAlive)
                             {
                                 string v = "";
                                 v += $"<color=yellow>{(string.IsNullOrEmpty(PlayerHUDManager.CurrentTip) ? "" : $"Tip:{PlayerHUDManager.CurrentTip}\n")}";
@@ -320,7 +328,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                             }
                             break;
                         case PlayerManagerUI.GroupText:
-                            if (player.IsDead)
+                            if (!player.IsAlive)
                             {
                                 string str = "<align=right>";
                                 str += PlayerManagementModule.Get().Config.SpecUI;
@@ -377,7 +385,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             }
             catch (Exception e)
             {
-                Log.Error($"Failed to update!{e}");
+                Logger.Error($"Failed to update!{e}");
             }
         }
 
@@ -395,9 +403,9 @@ namespace NS_site27_api.Modules.PlayerManagement
             Player target = player;
             int specCount = 0;
 
-            if (player.Role is SpectatorRole specRole && specRole.SpectatedPlayer != null)
+            if (player.RoleBase is SpectatorRole specRole && Player.TryGet(specRole.SyncedSpectatedNetId, out Player spectatedPlayer))
             {
-                target = specRole.SpectatedPlayer;
+                target = spectatedPlayer;
             }
 
             if (PlayerStateManager.SpecList.ContainsKey(target))
@@ -405,8 +413,8 @@ namespace NS_site27_api.Modules.PlayerManagement
                 specCount = PlayerStateManager.SpecList[target].Count;
             }
 
-            var stats = await PlayerManagementModule.GetOrCreateStats(target);
-            bool isSpec = player.Role is SpectatorRole;
+            PlayerManagementModule.RoundStatistics stats = await PlayerManagementModule.GetOrCreateStats(target);
+            bool isSpec = player.RoleBase is SpectatorRole;
             string re = "<align=center><size=20>";
             string upLine = await BuildFirstLine(target, isSpec);
             string downLine = BuildSecondLine(target, stats, specCount, isSpec);
@@ -423,7 +431,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return "";
             }
 
-            string teamName = player.Role.Team switch
+            string teamName = player.RoleBase.Team switch
             {
                 Team.FoundationForces => "基金会",
                 Team.ChaosInsurgency => "混沌",
@@ -433,7 +441,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 Team.SCPs => "SCP",
                 _ => "死人"
             };
-            string teamColor = player.Role.Team switch
+            string teamColor = player.RoleBase.Team switch
             {
                 Team.FoundationForces => "#0000FF",
                 Team.ChaosInsurgency => "#00AA00",
@@ -443,8 +451,8 @@ namespace NS_site27_api.Modules.PlayerManagement
                 _ => "#FFFFFF"
             };
 
-            var conduct = await ConductManager.GetConduct(player);
-            var phase = await PhaseManager.GetPhase(player);
+            ConductManager.ConductTier conduct = await ConductManager.GetConduct(player);
+            PhaseManager.GamePhase phase = await PhaseManager.GetPhase(player);
 
             return $"" +
                    $"<color=#FFFF00>{(isSpec ? "玩家:" : "欢迎回来:")} {player.Nickname}</color> " +
@@ -460,13 +468,13 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return "";
             }
 
-            var dur = PlayerDataManager.GetAllTime(player);
+            TimeSpan dur = PlayerDataManager.GetAllTime(player);
 
             return $"" +
                    $"<color=#FFD700>总得分:{stats.Points}</color> " +
                    $"<color=#00FF00>击杀:{stats.Kills}</color> " +
                    $"<color=#FF0000>死亡:{stats.Deaths}</color> " +
-                   (player.LeadingTeam == LeadingTeam.ChaosInsurgency | player.LeadingTeam == LeadingTeam.FacilityForces ? $"<color=yellow>增援:{PlayerHUDManager.GetWaveCount(player)}</color> " : "") +
+                   (player.RoleBase.Team.GetFaction() == Faction.FoundationEnemy | player.RoleBase.Team.GetFaction() == Faction.FoundationStaff ? $"<color=yellow>增援:{PlayerHUDManager.GetWaveCount(player)}</color> " : "") +
                    (isSpec ? "" : $"<color=#FF00FF>总时长:{dur.TotalDays:F0}天{dur.Hours:D2}时{dur.Minutes:D2}分</color> ") +
                    $"<color=#87CEEB>观众:{specCount}</color>" +
                    $"";
@@ -488,39 +496,44 @@ namespace NS_site27_api.Modules.PlayerManagement
         private static string GetTeamRoleString(Player player)
         {
             string v = "<b>";
-            if (player != null && !player.IsScp)
+            if (player != null && !player.IsSCP)
             {
                 v += "<size=19>";
                 v += "<align=right>";
-                if (player.Role.Team is Team.FoundationForces or Team.Scientists)
+                if (player.RoleBase.Team is Team.FoundationForces or Team.Scientists)
                 {
                     v += $"<color=#00FFFF>{PlayerHUDManager.doc}:博士数量</color>\n<color=#808080>{PlayerHUDManager.gruad}:保安数量</color>\n<color=#0000FF>{PlayerHUDManager.ntf}:九尾数量</color>";
                 }
-                else if (player.Role.Team is Team.ChaosInsurgency or Team.ClassD)
+                else if (player.RoleBase.Team is Team.ChaosInsurgency or Team.ClassD)
                 {
                     v += $"<color=yellow>{PlayerHUDManager.dd}:dd数量</color>\n<color=#009900>{PlayerHUDManager.chaos}:混沌数量</color>";
                 }
             }
-            else if (player != null && player.IsScp && !Round.IgnoredPlayers.Contains(player.ReferenceHub))
+            else if (player != null && player.IsSCP && !Round.IgnoredPlayers.Contains(player.ReferenceHub))
             {
                 v += "<size=17><align=right>";
-                var ZombieCount = 0;
-                foreach (var item in PlayerHUDManager.Scp)
+                int ZombieCount = 0;
+                foreach (Player item in PlayerHUDManager.Scp)
                 {
-                    var hp = item.Health;
-                    var sh = item.HumeShield;
+                    float hp = item.Health;
+                    float sh = item.HumeShield;
                     if (item.Role == RoleTypeId.Scp0492)
                     {
                         ZombieCount += 1;
                     }
-                    else if (item.Role is Scp079Role scp079)
+                    else if (item.RoleBase is Scp079Role scp079)
                     {
-                        v += $"<color=red>SCP079:<color=green>LV {scp079.Level} <color=yellow>🔋 {scp079.Energy:F0}/{scp079.MaxEnergy}</color>\n";
+
+                        if (scp079.SubroutineModule.TryGetSubroutine(out Scp079AuxManager scp079AuxManager) && scp079.SubroutineModule.TryGetSubroutine(out Scp079TierManager scp079TierManager))
+                        {
+
+                            v += $"<color=red>SCP079:<color=green>LV {scp079TierManager.AccessTierLevel} <color=yellow>🔋 {scp079AuxManager.CurrentAux:F0}/{scp079AuxManager.MaxAux}</color>\n";
+                        }
                     }
-                    else if (item.Role is Scp096Role scp096)
+                    else if (item.RoleBase is Scp096Role scp096)
                     {
                         string RageStatuts = "";
-                        switch (scp096.RageState)
+                        switch (scp096.StateController.RageState)
                         {
                             case PlayerRoles.PlayableScps.Scp096.Scp096RageState.Docile:
                                 RageStatuts = "<color=#00FFFF>哭泣</color>";
@@ -537,29 +550,40 @@ namespace NS_site27_api.Modules.PlayerManagement
                         }
                         v += $"<color=red>SCP096:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} {RageStatuts}\n";
                     }
-                    else if (item.Role is Scp3114Role scp3114)
+                    else if (item.RoleBase is Scp3114Role scp3114)
                     {
-                        var r = scp3114.StolenRole;
-                        if (r == RoleTypeId.None || scp3114.DisguiseStatus != PlayerRoles.PlayableScps.Scp3114.Scp3114Identity.DisguiseStatus.Active)
+                        var r = scp3114.CurIdentity.StolenRole;
+                        if (r == RoleTypeId.None || scp3114.CurIdentity.Status != PlayerRoles.PlayableScps.Scp3114.Scp3114Identity.DisguiseStatus.Active)
                         {
                             r = RoleTypeId.Scp3114;
                         }
 
                         v += $"<color=red>SCP3114:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前角色:{r.RoleToString()}\n";
                     }
-                    else if (item.Role is Scp106Role scp106)
+                    else if (item.RoleBase is Scp106Role scp106)
                     {
-                        v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前体力:{scp106.Vigor * 100:F0}%\n";
+                        var SubroutineModule = scp106.SubroutineModule;
+                        if (SubroutineModule.TryGetSubroutine(out Scp106VigorAbilityBase scp106VigorAbilityBase)) {
+
+                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前体力:{scp106VigorAbilityBase.VigorAmount * 100:F0}%\n"; 
+                        }
 
                     }
-                    else if (item.Role is Scp173Role scp173)
+                    else if (item.RoleBase is Scp173Role scp173)
                     {
-                        v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(scp173.BreakneckActive ? "超速移动中" : "")}{(scp173.IsObserved ? " <color=red>!! 被观察 !!" : "")}\n";
-
+                        if(scp173.SubroutineModule.TryGetSubroutine(out Scp173ObserversTracker ob) && scp173.SubroutineModule.TryGetSubroutine(out Scp173BreakneckSpeedsAbility bs))
+                        {
+                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(bs.IsActive ? "超速移动中" : "")}{(ob.IsObserved ? " <color=red>!! 被观察 !!" : "")}\n";
+                        }
                     }
-                    else if (item.Role is Scp049Role scp049)
+                    else if (item.RoleBase is Scp049Role scp049)
                     {
-                        v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(scp049.IsCallActive ? "散发护盾中" : "")}{(scp049.IsRecalling ? " <color=red>!! 复活他人中 !!" : "")}\n";
+                        var SubroutineModule = scp049.SubroutineModule;
+
+                        if (SubroutineModule.TryGetSubroutine(out Scp049ResurrectAbility scp049ResurrectAbility) && SubroutineModule.TryGetSubroutine(out Scp049CallAbility scp049CallAbility))
+                        {
+                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(scp049CallAbility.IsMarkerShown ? "散发护盾中" : "")}{(scp049ResurrectAbility.IsInProgress ? " <color=red>!! 复活他人中 !!" : "")}\n";
+                        }
 
                     }
                     else
@@ -567,7 +591,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                         v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0}";
                         if (item.Role == RoleTypeId.Scp939)
                         {
-                            v += $" <color=yellow>目前体力:{player.Stamina * 100:F0}%";
+                            v += $" <color=yellow>目前体力:{player.StaminaRemaining * 100:F0}%";
                         }
                         v += "\n";
                     }
@@ -583,19 +607,19 @@ namespace NS_site27_api.Modules.PlayerManagement
         private static string ProtectTextUpdater(Player player)
         {
             string res = "";
-            var spawnProtectedEffect = player.GetEffect(EffectType.SpawnProtected);
+            var spawnProtectedEffect = player.GetEffect<SpawnProtected>();
             if (!(spawnProtectedEffect == null || spawnProtectedEffect.TimeLeft <= 0 || !spawnProtectedEffect.IsEnabled))
             {
-                var Config = ModuleConfigManager.Get<SpawnProtectionConfig>("SpawnProtection");
+                SpawnProtectionConfig Config = ModuleConfigManager.Get<SpawnProtectionConfig>("SpawnProtection");
                 var remainingTime = spawnProtectedEffect.TimeLeft;
-                var text = "";
+                string text = "";
                 if (remainingTime > 0 && spawnProtectedEffect.IsEnabled)
                 {
                     text = Config.InProtect.Replace("{remainingTime}", $"{remainingTime:F0}");
                 }
                 else
                 {
-                    if (SpawnProtectionModule.LoseProtectAt.TryGetValue(player, out var time) && time.lost)
+                    if (SpawnProtectionModule.LoseProtectAt.TryGetValue(player, out (bool lost, float time) time) && time.lost)
                     {
                         if (Time.time - time.time >= 5f)
                         {
@@ -612,10 +636,13 @@ namespace NS_site27_api.Modules.PlayerManagement
         private static string AmmoTextUpdater(Player player)
         {
             string res = "";
-            var i = player.CurrentItem;
-            if (i.IsFirearm && i.Type != ItemType.MicroHID && i is Firearm f)
+            Item i = player.CurrentItem;
+            if (i.Type != ItemType.MicroHID && i is FirearmItem f)
             {
-                float RemainPercent = (float)f.TotalAmmo / f.TotalMaxAmmo;
+                f = player.CurrentItem as FirearmItem;
+                if (f == null)
+                    return res;
+                float RemainPercent = (float)f.StoredAmmo / f.MaxAmmo;
                 string str = "<size=15><b>";
 
                 if (f.IsReloading)
@@ -626,19 +653,19 @@ namespace NS_site27_api.Modules.PlayerManagement
                 {
                     str += "<color=yellow>低弹药</color>";
                 }
-                else if (i.Type == ItemType.ParticleDisruptor && f.TotalAmmo <= 2)
+                else if (i.Type == ItemType.ParticleDisruptor && f.StoredAmmo <= 2)
                 {
                     str += "<color=yellow>低弹药</color>";
 
                 }
-                else if (f.TotalAmmo <= 0)
+                else if (f.StoredAmmo <= 0)
                 {
                     str += "<color=red>无弹药</color>";
                 }
                 str += "</b></size>";
                 res = str;
             }
-            if (i.Type == ItemType.MicroHID && i is MicroHid hid)
+            if (i.Type == ItemType.MicroHID && i is MicroHIDItem hid)
             {
                 float RemainPercent = hid.Energy;
                 string str = "<size=15><b>";
@@ -665,7 +692,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         {
             string r = "";
             {
-                if (player != null && player.CurrentRoom?.Type == RoomType.Lcz914)
+                if (player != null && player.Room?.Name == MapGeneration.RoomName.Lcz914)
                 {
                     r += Scp914Str.str;
                 }
@@ -673,7 +700,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             {
                 bool hasContent = false;
 
-                foreach (var item in PlayerHUDManager.ElevatorInteractions.ToArray().Where(x => Vector3.Distance(x.InteractAt, player.ReferenceHub.transform.position) <= 9f))
+                foreach (ElevatorInteractInfo item in PlayerHUDManager.ElevatorInteractions.ToArray().Where(x => Vector3.Distance(x.InteractAt, player.ReferenceHub.transform.position) <= 9f))
                 {
                     if (Time.time - item.InteractTime <= 2f)
                     {
@@ -690,7 +717,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             {
                 bool hasContent = false;
                 List<NukeInteractInfo> toRemove = new();
-                foreach (var item in PlayerHUDManager.NukeInteractions)
+                foreach (NukeInteractInfo item in PlayerHUDManager.NukeInteractions)
                 {
                     if (Time.time - item.InteractTime <= 2f)
                     {
@@ -702,7 +729,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                         toRemove.Add(item);
                     }
                 }
-                foreach (var item in toRemove)
+                foreach (NukeInteractInfo item in toRemove)
                 {
                     _ = PlayerHUDManager.NukeInteractions.Remove(item);
                 }

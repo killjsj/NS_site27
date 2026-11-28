@@ -1,10 +1,10 @@
 using CentralAuth;
 using HarmonyLib;
+using LabApi.Features.Console;
 using Mirror;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using Log = Exiled.API.Features.Log;
 
 namespace NS_site27_api.Modules.HarmonyPatches.Patches
 {
@@ -24,7 +24,7 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         {
             if (__instance.connectionId == 0)
             {
-                Log.Info("Critical: attempted to disconnect the dedicated server pass_player.");
+                Logger.Info("Critical: attempted to disconnect the dedicated server pass_player.");
                 return false;
             }
             return true;
@@ -52,7 +52,7 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         public static bool Prefix(ClientInstanceMode allowedState, ClientInstanceMode allowedState2, ClientInstanceMode allowedState3, ref int __result)
         {
             int num = 0;
-            foreach (var hub in ReferenceHub.AllHubs)
+            foreach (ReferenceHub hub in ReferenceHub.AllHubs)
             {
                 if (allowedState == hub.Mode || allowedState2 == hub.Mode || allowedState3 == hub.Mode)
                 {

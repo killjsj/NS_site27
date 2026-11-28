@@ -1,9 +1,9 @@
 using Exiled.API.Features;
-using Exiled.Events.EventArgs.Server;
+using LabApi.Events.Arguments.ServerEvents;
 using NS_site27_api.Core;
 using NS_site27_api.Core.UI;
 using GameCore;
-using ServerHandlers = Exiled.Events.Handlers.Server;
+using ServerHandlers = LabApi.Events.Handlers.ServerEvents;
 
 namespace NS_site27_api.Modules.EventHandle
 {

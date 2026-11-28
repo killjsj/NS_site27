@@ -1,9 +1,7 @@
 ﻿using AudioManagerAPI.Features.Enums;
 using AudioManagerAPI.Speakers.State;
-using Exiled.API.Extensions;
-using Exiled.API.Features.Core.UserSettings;
-using Exiled.Events.EventArgs.Player;
 using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Features.Extensions;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MessageModule;
@@ -16,7 +14,6 @@ using System.Linq;
 using UnityEngine;
 using VoiceChat.Networking;
 using YamlDotNet.Serialization;
-using Player = Exiled.API.Features.Player;
 
 namespace NS_site27_api.Modules.PlayerManagement
 {
@@ -27,7 +24,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Player.ChangingRole -= OnChangingRole;
+            LabApi.Events.Handlers.PlayerEvents.ChangingRole -= OnChangingRole;
             VoiceSetting = null;
             LabApi.Events.Handlers.PlayerEvents.SendingVoiceMessage -= VoiceChatting;
         }
@@ -36,7 +33,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         {
             VoiceSetting = new KeybindSetting(Config.SettingId, "SCP对人类语音", UnityEngine.KeyCode.V, false, false, "按下此键可以让SCP的语音对人类可听", 255, null, (p, sb) =>
             {
-                if (p != null && p.IsScp && sb != null && sb.Id == Config.SettingId && sb is KeybindSetting keybind && keybind.IsPressed)
+                if (p != null && p.IsSCP && sb != null && sb.Id == Config.SettingId && sb is KeybindSetting keybind && keybind.IsPressed)
                 {
                     _ = !TalkTohumanScp.Contains(p) ? TalkTohumanScp.Add(p) : TalkTohumanScp.Remove(p);
                     string str = TalkTohumanScp.Contains(p) ? "<color=green><size=20>已开启 SCP对人类语音</size></color>" : "<color=red><size=20>已关闭 SCP对人类语音</size></color>";
@@ -45,23 +42,23 @@ namespace NS_site27_api.Modules.PlayerManagement
 
                 }
             });
-            Exiled.Events.Handlers.Player.ChangingRole += OnChangingRole;
+            LabApi.Events.Handlers.PlayerEvents.ChangingRole += OnChangingRole;
             LabApi.Events.Handlers.PlayerEvents.SendingVoiceMessage += VoiceChatting;
         }
-        public static void OnChangingRole(ChangingRoleEventArgs ev)
+        public static void OnChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            if (ev.IsAllowed && !ev.NewRole.IsScp() && ev.Player.Role.Team == Team.SCPs)
+            if (ev.IsAllowed && !ev.NewRole.IsScp() && ev.Player.Role.GetTeam() == Team.SCPs)
             {
                 SettingManager.Instance.UnregisterForPlayer(ev.Player, VoiceSetting);
                 _ = TalkTohumanScp.Remove(ev.Player);
-                if (ScpToSpeaker.TryGetValue(ev.Player, out var speakerToy))
+                if (ScpToSpeaker.TryGetValue(ev.Player, out SpeakerToy speakerToy))
                 {
                     AudioManagerAPI.Controllers.ControllerIdManager.ReleaseController(speakerToy.ControllerId);
                     ScpToSpeaker[ev.Player].Destroy();
                     ScpToSpeaker[ev.Player] = null;
                 }
             }
-            if (ev.IsAllowed && ev.NewRole.IsScp() && ev.Player.Role.Team != Team.SCPs && ev.NewRole != RoleTypeId.Scp079)
+            if (ev.IsAllowed && ev.NewRole.IsScp() && ev.Player.Role.GetTeam() != Team.SCPs && ev.NewRole != RoleTypeId.Scp079)
             {
                 _ = TalkTohumanScp.Remove(ev.Player);
                 SettingManager.Instance.RegisterForPlayer(ev.Player, VoiceSetting);
@@ -77,15 +74,15 @@ namespace NS_site27_api.Modules.PlayerManagement
         {
             if (ev.Player.Role.IsScp() && TalkTohumanScp.Contains(ev.Player))
             {
-                if (!ScpToSpeaker.TryGetValue(ev.Player, out var sp))
+                if (!ScpToSpeaker.TryGetValue(ev.Player, out SpeakerToy sp))
                 {
-                    var AS = new SpeakerState()
+                    SpeakerState AS = new()
                     {
                         Volume = 1,
                     };
                     if (AudioManagerAPI.Controllers.ControllerIdManager.TryAllocate(AudioPriority.High, null, AS, out _, out var id))
                     {
-                        var newInstance = SpeakerToy.Create(ev.Player.GameObject.transform, false);
+                        SpeakerToy newInstance = SpeakerToy.Create(ev.Player.GameObject.transform, false);
                         newInstance.ControllerId = id;
                         newInstance.Volume = 1f;
                         newInstance.IsSpatial = true;
@@ -102,7 +99,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                     sp.MaxDistance = 20f;
                     sp.MinDistance = 0f;
 
-                    var vm = new AudioMessage()
+                    AudioMessage vm = new()
                     {
                         ControllerId = sp.ControllerId,
                         Data = ev.Message.Data,

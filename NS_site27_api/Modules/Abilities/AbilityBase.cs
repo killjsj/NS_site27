@@ -1,5 +1,5 @@
-using Exiled.API.Features;
-using Exiled.API.Features.Core.UserSettings;
+using LabApi.Features.Wrappers;
+
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.SettingManagement;
@@ -8,6 +8,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using Logger = LabApi.Features.Console.Logger;
+using SettingBase = NS_site27_api.Modules.SettingManagement.SettingBase;
 namespace NS_site27_api.Modules.Abilities
 {
     public interface IRegisiterNeeded<T> where T : AbilityBase
@@ -45,12 +47,12 @@ namespace NS_site27_api.Modules.Abilities
 
         public IEnumerable<AbilityBase> AllAbilities()
         {
-            foreach (var a in RoleAbilities)
+            foreach (AbilityBase a in RoleAbilities)
             {
                 yield return a;
             }
 
-            foreach (var a in ItemAbilities)
+            foreach (ItemAbilityBase a in ItemAbilities)
             {
                 yield return a;
             }
@@ -58,7 +60,7 @@ namespace NS_site27_api.Modules.Abilities
 
         public bool HasVisible()
         {
-            foreach (var ability in AllAbilities())
+            foreach (AbilityBase ability in AllAbilities())
             {
                 try
                 {
@@ -84,7 +86,7 @@ namespace NS_site27_api.Modules.Abilities
 
         public PlayerAbilitySet GetOrCreate(Player player)
         {
-            if (!PlayerAbilities.TryGetValue(player, out var set))
+            if (!PlayerAbilities.TryGetValue(player, out PlayerAbilitySet set))
             {
                 set = new PlayerAbilitySet();
                 PlayerAbilities[player] = set;
@@ -106,7 +108,7 @@ namespace NS_site27_api.Modules.Abilities
                 return false;
             }
 
-            var set = new PlayerAbilitySet().GetOrCreate(player);
+            PlayerAbilitySet set = new PlayerAbilitySet().GetOrCreate(player);
             set.RoleAbilities.Add(ab);
             return true;
         }
@@ -118,7 +120,7 @@ namespace NS_site27_api.Modules.Abilities
                 return false;
             }
 
-            var set = new PlayerAbilitySet().GetOrCreate(player);
+            PlayerAbilitySet set = new PlayerAbilitySet().GetOrCreate(player);
             set.RoleAbilities.AddRange(abs);
             return true;
         }
@@ -130,7 +132,7 @@ namespace NS_site27_api.Modules.Abilities
                 return false;
             }
 
-            if (PlayerAbilitySet.PlayerAbilities.TryGetValue(player, out var set))
+            if (PlayerAbilitySet.PlayerAbilities.TryGetValue(player, out PlayerAbilitySet set))
             {
                 _ = set.RoleAbilities.Remove(ab);
             }
@@ -145,7 +147,7 @@ namespace NS_site27_api.Modules.Abilities
                 return null;
             }
 
-            _ = PlayerAbilitySet.PlayerAbilities.TryGetValue(player, out var set);
+            _ = PlayerAbilitySet.PlayerAbilities.TryGetValue(player, out PlayerAbilitySet set);
             return set;
         }
 
@@ -254,7 +256,7 @@ namespace NS_site27_api.Modules.Abilities
         public abstract bool OnTrigger();
         public virtual AbilityBase Register(Player player)
         {
-            var tmp = (CoolDownAbility)Activator.CreateInstance(GetType());
+            CoolDownAbility tmp = (CoolDownAbility)Activator.CreateInstance(GetType());
             tmp.player = player;
             tmp.InternalRegister();
             return tmp;
@@ -286,9 +288,9 @@ namespace NS_site27_api.Modules.Abilities
                 keyId, Name, KeyCode, Des,
                 (pressedPlayer, isPressed) =>
                 {
-                    if (isPressed && activeAbilities.TryGetValue(pressedPlayer, out var abilities))
+                    if (isPressed && activeAbilities.TryGetValue(pressedPlayer, out List<KeyAbility> abilities))
                     {
-                        foreach (var a in abilities.Where(x => x.KeyCode == KeyCode).ToList())
+                        foreach (KeyAbility a in abilities.Where(x => x.KeyCode == KeyCode).ToList())
                         {
                             a.OnTriggerInternal(pressedPlayer);
                         }
@@ -298,7 +300,7 @@ namespace NS_site27_api.Modules.Abilities
 
         public override AbilityBase Register(Player player)
         {
-            var tmp = (KeyAbility)Activator.CreateInstance(GetType());
+            KeyAbility tmp = (KeyAbility)Activator.CreateInstance(GetType());
             tmp.player = player;
             tmp.InitSetting();
             tmp.InternalRegisterPlayer(player);
@@ -336,7 +338,7 @@ namespace NS_site27_api.Modules.Abilities
         {
             SettingManager.Instance?.UnregisterForPlayer(player, setting);
 
-            if (activeAbilities.TryGetValue(player, out var list))
+            if (activeAbilities.TryGetValue(player, out List<KeyAbility> list))
             {
                 _ = list.Remove(this);
             }
@@ -358,7 +360,7 @@ namespace NS_site27_api.Modules.Abilities
             while (true)
             {
                 try { OnCheck(pass_player); }
-                catch (Exception ex) { Log.Warn($"PassAbility error: {ex}"); }
+                catch (Exception ex) { Logger.Warn($"PassAbility error: {ex}"); }
                 yield return Timing.WaitForSeconds(checktime);
             }
         }
@@ -366,14 +368,14 @@ namespace NS_site27_api.Modules.Abilities
         public virtual void OnCheck(Player player) { }
         public AbilityBase Register(Player player)
         {
-            var a = (PassAbility)Activator.CreateInstance(GetType());
+            PassAbility a = (PassAbility)Activator.CreateInstance(GetType());
             a.InternalRegister(player);
             return a;
         }
         public void InternalRegister(Player panel)
         {
             pass_player = panel;
-            Log.Info($"InternalRegister {panel}");
+            Logger.Info($"InternalRegister {panel}");
             if (!activeAbilities.ContainsKey(pass_player))
             {
                 activeAbilities.Add(pass_player, new List<PassAbility> { this });
@@ -387,7 +389,7 @@ namespace NS_site27_api.Modules.Abilities
 
         public virtual void Uninit(Player player)
         {
-            if (activeAbilities.TryGetValue(player, out var list))
+            if (activeAbilities.TryGetValue(player, out List<PassAbility> list))
             {
                 _ = list.Remove(this);
             }

@@ -1,4 +1,4 @@
-﻿using DisplayKit.Elements;
+using DisplayKit.Elements;
 using Exiled.API.Enums;
 using Exiled.API.Extensions;
 using Exiled.API.Features;
@@ -8,8 +8,6 @@ using Exiled.API.Features.Pickups;
 using Exiled.API.Structs;
 using Exiled.CustomItems.API.Features;
 using Exiled.CustomRoles.API.Features;
-using Exiled.Events.EventArgs.Item;
-using Exiled.Events.EventArgs.Player;
 using InventorySystem;
 using InventorySystem.Items;
 using InventorySystem.Items.Armor;
@@ -21,6 +19,7 @@ using LabApi.Events.Handlers;
 using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
 using NS_site27_api.Modules.Abilities;
+using PlayerStatsSystem;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -34,7 +33,7 @@ namespace NS_site27_api.Modules.CustomRolePlus
     {
         public override string Id { get; set; } = "abilitiesShower";
 
-        public override void InitNodes(Player target, DisplayCanvas canvas)
+        public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
 
             /*
@@ -66,8 +65,9 @@ namespace NS_site27_api.Modules.CustomRolePlus
 
         }
 
-        public override void Update(Player p, DisplayCanvas canvas)
+        public override void Update(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
+            Player p = Player.Get(target.ReferenceHub);
             foreach (var Eitem in canvas.Children)
             {
                 if (Eitem.BaseElement.name == "specUiText" && Eitem is DisplayText t)
@@ -168,12 +168,12 @@ namespace NS_site27_api.Modules.CustomRolePlus
         }
         public static void AddAbilityMessage(Player player)
         {
-            player.AddLayer("abilitiesShower");
+            NS_site27_api.Core.Ex2Lab.Ex2LabPly(player).AddLayer("abilitiesShower");
         }
 
         public static void RemoveAbilityMessage(Player player)
         {
-            player.RemoveLayer("abilitiesShower");
+            NS_site27_api.Core.Ex2Lab.Ex2LabPly(player).RemoveLayer("abilitiesShower");
         }
 
         private static bool HasVisibleAbilitiesOrItems(Player player)
@@ -208,12 +208,12 @@ namespace NS_site27_api.Modules.CustomRolePlus
 
         protected override void SubscribeEvents()
         {
-            Exiled.Events.Handlers.Player.ChangingRole += OnPlayerChangingRole;
+            PlayerEvents.ChangingRole += OnPlayerChangingRole;
             base.SubscribeEvents();
         }
         protected override void UnsubscribeEvents()
         {
-            Exiled.Events.Handlers.Player.ChangingRole -= OnPlayerChangingRole;
+            PlayerEvents.ChangingRole -= OnPlayerChangingRole;
             base.UnsubscribeEvents();
         }
 
@@ -245,15 +245,16 @@ namespace NS_site27_api.Modules.CustomRolePlus
                 RemoveAbilityMessage(player);
             }
         }
-        private static void OnPlayerChangingRole(ChangingRoleEventArgs ev)
+        private static void OnPlayerChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            if (ev.Player == null)
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player == null)
             {
                 return;
             }
 
-            ClearStaleRoleAbilities(ev.Player);
-            RefreshAbilityMessage(ev.Player);
+            ClearStaleRoleAbilities(player);
+            RefreshAbilityMessage(player);
         }
 
         protected override void RoleAdded(Player player)
@@ -438,44 +439,45 @@ namespace NS_site27_api.Modules.CustomRolePlus
 
         protected override void SubscribeEvents()
         {
-            Exiled.Events.Handlers.Player.ReloadingWeapon += OnInternalReloading;
-            Exiled.Events.Handlers.Player.ReloadedWeapon += OnInternalReloaded;
-            Exiled.Events.Handlers.Player.Shooting += OnInternalShooting;
-            Exiled.Events.Handlers.Player.Shot += OnInternalShot;
-            Exiled.Events.Handlers.Player.Hurting += OnInternalHurting;
-            Exiled.Events.Handlers.Item.ChangingAttachments += OnInternalChangingAttachment;
+            PlayerEvents.ReloadingWeapon += OnInternalReloading;
+            PlayerEvents.ReloadedWeapon += OnInternalReloaded;
+            PlayerEvents.ShootingWeapon += OnInternalShooting;
+            PlayerEvents.ShotWeapon += OnInternalShot;
+            PlayerEvents.Hurting += OnInternalHurting;
+            PlayerEvents.ChangingAttachments += OnInternalChangingAttachment;
             base.SubscribeEvents();
         }
 
         protected override void UnsubscribeEvents()
         {
-            Exiled.Events.Handlers.Player.ReloadingWeapon -= OnInternalReloading;
-            Exiled.Events.Handlers.Player.ReloadedWeapon -= OnInternalReloaded;
-            Exiled.Events.Handlers.Player.Shooting -= OnInternalShooting;
-            Exiled.Events.Handlers.Player.Shot -= OnInternalShot;
-            Exiled.Events.Handlers.Player.Hurting -= OnInternalHurting;
-            Exiled.Events.Handlers.Item.ChangingAttachments -= OnInternalChangingAttachment;
+            PlayerEvents.ReloadingWeapon -= OnInternalReloading;
+            PlayerEvents.ReloadedWeapon -= OnInternalReloaded;
+            PlayerEvents.ShootingWeapon -= OnInternalShooting;
+            PlayerEvents.ShotWeapon -= OnInternalShot;
+            PlayerEvents.Hurting -= OnInternalHurting;
+            PlayerEvents.ChangingAttachments -= OnInternalChangingAttachment;
             base.UnsubscribeEvents();
         }
 
-        protected virtual void OnReloading(ReloadingWeaponEventArgs ev) { }
-        protected virtual void OnReloaded(ReloadedWeaponEventArgs ev) { }
-        protected virtual void OnShooting(ShootingEventArgs ev) { }
-        protected virtual void OnShot(ShotEventArgs ev) { }
+        protected virtual void OnReloading(PlayerReloadingWeaponEventArgs ev) { }
+        protected virtual void OnReloaded(PlayerReloadedWeaponEventArgs ev) { }
+        protected virtual void OnShooting(PlayerShootingWeaponEventArgs ev) { }
+        protected virtual void OnShot(PlayerShotWeaponEventArgs ev) { }
 
-        protected virtual void OnHurting(HurtingEventArgs ev)
+        protected virtual void OnHurting(PlayerHurtingEventArgs ev)
         {
-            if (ev.IsAllowed && Damage >= 0f)
+            if (ev.IsAllowed && Damage >= 0f && ev.DamageHandler is StandardDamageHandler damageHandler)
             {
-                ev.Amount = Damage;
+                damageHandler.Damage = Damage;
             }
         }
 
-        protected virtual void OnChangingAttachment(ChangingAttachmentsEventArgs ev) { }
+        protected virtual void OnChangingAttachment(PlayerChangingAttachmentsEventArgs ev) { }
 
-        private void OnInternalReloading(ReloadingWeaponEventArgs ev)
+        private void OnInternalReloading(PlayerReloadingWeaponEventArgs ev)
         {
-            if (!Check(ev.Item))
+            Firearm firearm = Item.Get(ev.FirearmItem.Base) as Firearm;
+            if (firearm == null || !Check(Item.Get(ev.FirearmItem.Base)))
             {
                 return;
             }
@@ -483,15 +485,16 @@ namespace NS_site27_api.Modules.CustomRolePlus
             if (ClipSize > 0)
             {
                 ev.IsAllowed = false;
-                int currentMag = ev.Firearm.MagazineAmmo;
-                int ammoAvailable = ev.Player.GetAmmo(ev.Firearm.AmmoType);
+                int currentMag = firearm.MagazineAmmo;
+                var player = Exiled.API.Features.Player.Get(ev.Player.ReferenceHub);
+                int ammoAvailable = player.GetAmmo(firearm.AmmoType);
                 int needed = ClipSize - currentMag;
 
                 if (needed > 0 && ammoAvailable > 0)
                 {
                     int loadAmount = Mathf.Min(needed, ammoAvailable);
-                    ev.Firearm.MagazineAmmo = (byte)(currentMag + loadAmount);
-                    ev.Player.SetAmmo(ev.Firearm.AmmoType, (ushort)(ammoAvailable - loadAmount));
+                    firearm.MagazineAmmo = (byte)(currentMag + loadAmount);
+                    player.SetAmmo(firearm.AmmoType, (ushort)(ammoAvailable - loadAmount));
                     OnReloading(ev);
                 }
             }
@@ -501,54 +504,56 @@ namespace NS_site27_api.Modules.CustomRolePlus
             }
         }
 
-        private void OnInternalReloaded(ReloadedWeaponEventArgs ev)
+        private void OnInternalReloaded(PlayerReloadedWeaponEventArgs ev)
         {
-            if (!Check(ev.Item))
+            Firearm firearm = Item.Get(ev.FirearmItem.Base) as Firearm;
+            if (firearm == null || !Check(Item.Get(ev.FirearmItem.Base)))
             {
                 return;
             }
 
             if (ClipSize > 0)
             {
-                int ammoStored = (ev.Firearm.Base.Modules.FirstOrDefault(x => x is AutomaticActionModule) as AutomaticActionModule)?.AmmoStored ?? 0;
+                int ammoStored = (firearm.Base.Modules.FirstOrDefault(x => x is AutomaticActionModule) as AutomaticActionModule)?.AmmoStored ?? 0;
                 int neededForClip = ClipSize - ammoStored;
-                AmmoType ammoType = ev.Firearm.AmmoType;
-                int magAmmo = ev.Firearm.MagazineAmmo;
-                int totalAvailable = ev.Player.GetAmmo(ammoType) + magAmmo;
+                AmmoType ammoType = firearm.AmmoType;
+                int magAmmo = firearm.MagazineAmmo;
+                var player = Exiled.API.Features.Player.Get(ev.Player.ReferenceHub);
+                int totalAvailable = player.GetAmmo(ammoType) + magAmmo;
 
                 if (neededForClip < totalAvailable)
                 {
-                    ev.Firearm.MagazineAmmo = neededForClip;
-                    int ammoToSet = ev.Player.GetAmmo(ammoType) - (ClipSize - magAmmo - ammoStored);
-                    ev.Player.SetAmmo(ammoType, (ushort)Mathf.Max(0, ammoToSet));
+                    firearm.MagazineAmmo = (byte)neededForClip;
+                    int ammoToSet = player.GetAmmo(ammoType) - (ClipSize - magAmmo - ammoStored);
+                    player.SetAmmo(ammoType, (ushort)Mathf.Max(0, ammoToSet));
                 }
                 else
                 {
-                    ev.Firearm.MagazineAmmo = totalAvailable;
-                    ev.Player.SetAmmo(ammoType, 0);
+                    firearm.MagazineAmmo = (byte)totalAvailable;
+                    player.SetAmmo(ammoType, 0);
                 }
             }
 
             OnReloaded(ev);
         }
 
-        private void OnInternalShooting(ShootingEventArgs ev)
+        private void OnInternalShooting(PlayerShootingWeaponEventArgs ev)
         {
-            if (Check(ev.Item))
+            if (Check(Item.Get(ev.FirearmItem.Base)))
             {
                 OnShooting(ev);
             }
         }
 
-        private void OnInternalShot(ShotEventArgs ev)
+        private void OnInternalShot(PlayerShotWeaponEventArgs ev)
         {
-            if (Check(ev.Item))
+            if (Check(Item.Get(ev.FirearmItem.Base)))
             {
                 OnShot(ev);
             }
         }
 
-        private void OnInternalHurting(HurtingEventArgs ev)
+        private void OnInternalHurting(PlayerHurtingEventArgs ev)
         {
             if (ev.Attacker == null || ev.Player == null)
             {
@@ -565,17 +570,17 @@ namespace NS_site27_api.Modules.CustomRolePlus
                 return;
             }
 
-            if (!ev.DamageHandler.CustomBase.BaseIs<FirearmDamageHandler>(out var param))
+            if (ev.DamageHandler is not PlayerStatsSystem.FirearmDamageHandler param)
             {
                 return;
             }
 
-            if (!Check(param.Item))
+            if (!Check(Item.Get(param.Firearm)))
             {
                 return;
             }
 
-            if (!FriendlyFire && ev.Attacker.Role.Team == ev.Player.Role.Team)
+            if (!FriendlyFire && ev.Attacker.RoleBase.Team == ev.Player.RoleBase.Team)
             {
                 return;
             }
@@ -583,9 +588,9 @@ namespace NS_site27_api.Modules.CustomRolePlus
             OnHurting(ev);
         }
 
-        private void OnInternalChangingAttachment(ChangingAttachmentsEventArgs ev)
+        private void OnInternalChangingAttachment(PlayerChangingAttachmentsEventArgs ev)
         {
-            if (Check(ev.Player.CurrentItem))
+            if (Check(Item.Get(ev.Player.CurrentItem?.Base)))
             {
                 OnChangingAttachment(ev);
             }
@@ -791,7 +796,7 @@ namespace NS_site27_api.Modules.CustomRolePlus
 
             if (!_staticEventsSubscribed)
             {
-                Exiled.Events.Handlers.Server.RestartingRound += OnRoundRestart;
+                ServerEvents.RoundRestarted += OnRoundRestart;
                 _staticEventsSubscribed = true;
             }
 
@@ -1016,7 +1021,7 @@ namespace NS_site27_api.Modules.CustomRolePlus
                 RegisterInstance(instance, player, item.Serial);
             }
         }
-        protected override void OnDroppingItem(DroppingItemEventArgs ev)
+        protected override void OnDroppingItem(Exiled.Events.EventArgs.Player.DroppingItemEventArgs ev)
         {
             base.OnDroppingItem(ev);
             if (!Check(ev.Item))
@@ -1149,27 +1154,31 @@ namespace NS_site27_api.Modules.CustomRolePlus
 
         protected override void SubscribeEvents()
         {
-            Exiled.Events.Handlers.Player.PickingUpItem += OnInternalPickingUpItem;
+            PlayerEvents.PickingUpItem += OnInternalPickingUpItem;
             base.SubscribeEvents();
         }
 
         protected override void UnsubscribeEvents()
         {
-            Exiled.Events.Handlers.Player.PickingUpItem -= OnInternalPickingUpItem;
+            PlayerEvents.PickingUpItem -= OnInternalPickingUpItem;
             base.UnsubscribeEvents();
         }
 
-        private void OnInternalPickingUpItem(PickingUpItemEventArgs ev)
+        private void OnInternalPickingUpItem(PlayerPickingUpItemEventArgs ev)
         {
-            if (Check(ev.Pickup) && ev.Player.Items.Count < 8)
+            var pickup = Pickup.Get(ev.Pickup.Base);
+            var player = Exiled.API.Features.Player.Get(ev.Player.ReferenceHub);
+            if (Check(pickup) && ev.Player.Items.Count() < 8)
             {
-                OnPickingUp(ev);
+                var exiledEvent = new Exiled.Events.EventArgs.Player.PickingUpItemEventArgs(ev.Player.ReferenceHub, ev.Pickup.Base, ev.IsAllowed);
+                OnPickingUp(exiledEvent);
+                ev.IsAllowed = exiledEvent.IsAllowed;
                 if (ev.IsAllowed)
                 {
                     ev.IsAllowed = false;
                     _ = TrackedSerials.Remove(ev.Pickup.Serial);
                     ev.Pickup.Destroy();
-                    Give(ev.Player);
+                    Give(player);
                 }
             }
         }

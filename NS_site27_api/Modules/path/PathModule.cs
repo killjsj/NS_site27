@@ -1,14 +1,13 @@
-using Exiled.API.Features;
 using LabApi.Events.Arguments.ServerEvents;
 using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 using MapGeneration;
 using NS_site27_api.Core;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.AI;
-using Player = Exiled.API.Features.Player;
-using Room = Exiled.API.Features.Room;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace FacilityNavigation
 {
@@ -22,13 +21,13 @@ namespace FacilityNavigation
         {
             LoadReadableMeshes(Path.Combine(ModuleConfigManager.ConfigDir, "readable_meshes.bundle"));
 
-            Exiled.Events.Handlers.Server.WaitingForPlayers += w;
+            ServerEvents.WaitingForPlayers += w;
             ServerEvents.MapGenerated += OnMapGenerated;
         }
 
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Server.WaitingForPlayers -= w;
+            ServerEvents.WaitingForPlayers -= w;
             ServerEvents.MapGenerated -= OnMapGenerated;
         }
 
@@ -37,7 +36,7 @@ namespace FacilityNavigation
             RoomGraph.Invalidate();
             RoomGraph.EnsureBuilt();
 
-            Log.Info($"[PATH] RoomGraph ready: {RoomGraph.Nodes.Count} rooms / {RoomGraph.EdgeCount} edges");
+            Logger.Info($"[PATH] RoomGraph ready: {RoomGraph.Nodes.Count} rooms / {RoomGraph.EdgeCount} edges");
         }
         public static LayerMask layer = 0;
 
@@ -45,8 +44,8 @@ namespace FacilityNavigation
         {
             List<int> layers = new();
 
-            var s = new GameObject();
-            var surf = s.AddComponent<NavMeshSurface>();
+            GameObject s = new();
+            NavMeshSurface surf = s.AddComponent<NavMeshSurface>();
 
             foreach (RoomIdentifier room in RoomIdentifier.AllRoomIdentifiers)
             {
@@ -71,14 +70,14 @@ namespace FacilityNavigation
             surf.overrideTileSize = true;
             surf.tileSize = 384;
             surf.collectObjects = CollectObjects.All;
-            var Meshes = new Dictionary<MeshCollider, Mesh>();
-            foreach (var r in Room.List)
+            Dictionary<MeshCollider, Mesh> Meshes = new();
+            foreach (Room r in Room.List)
             {
                 ReplaceMesh(r, Meshes);
             }
 
             surf.BuildNavMesh();
-            foreach (var kvp in Meshes)
+            foreach (KeyValuePair<MeshCollider, Mesh> kvp in Meshes)
             {
                 kvp.Key.sharedMesh = kvp.Value;
             }
@@ -86,15 +85,15 @@ namespace FacilityNavigation
 
         private static void ReplaceMesh(Room room, Dictionary<MeshCollider, Mesh> originalMeshes)
         {
-            var filters = room.GameObject.GetComponentsInChildren<MeshCollider>(true);
-            foreach (var filter in filters)
+            MeshCollider[] filters = room.GameObject.GetComponentsInChildren<MeshCollider>(true);
+            foreach (MeshCollider filter in filters)
             {
                 if (filter.sharedMesh == null)
                 {
                     continue;
                 }
 
-                if (readableMeshes.TryGetValue(filter.sharedMesh.name.Replace("(Instance)", "").Trim(), out var readableMesh))
+                if (readableMeshes.TryGetValue(filter.sharedMesh.name.Replace("(Instance)", "").Trim(), out Mesh readableMesh))
                 {
                     originalMeshes[filter] = filter.sharedMesh;
                     filter.sharedMesh = readableMesh;
@@ -104,24 +103,24 @@ namespace FacilityNavigation
 
         private void LoadReadableMeshes(string bundlePath)
         {
-            Log.Info($"Load form {bundlePath}");
+            Logger.Info($"Load form {bundlePath}");
             if (!File.Exists(bundlePath))
             {
-                Log.Error("[PATH] readable_meshes.bundle not found! Using empty list.");
+                Logger.Error("[PATH] readable_meshes.bundle not found! Using empty list.");
                 return;
             }
 
-            var bundle = AssetBundle.LoadFromFile(bundlePath);
+            AssetBundle bundle = AssetBundle.LoadFromFile(bundlePath);
             if (bundle == null)
             {
-                Log.Error("[PATH] Failed to load AssetBundle.");
+                Logger.Error("[PATH] Failed to load AssetBundle.");
                 return;
             }
 
-            var allMeshes = bundle.LoadAllAssets<Mesh>();
+            Mesh[] allMeshes = bundle.LoadAllAssets<Mesh>();
             int s = 0;
             int a = 0;
-            foreach (var mesh in allMeshes)
+            foreach (Mesh mesh in allMeshes)
             {
                 a++;
                 if (mesh.name != null)
@@ -133,7 +132,7 @@ namespace FacilityNavigation
             }
 
             bundle.Unload(false);
-            Log.Info($"[PATH] Loaded {readableMeshes.Count} readable meshes from AssetBundle. a:{a},s{s}");
+            Logger.Info($"[PATH] Loaded {readableMeshes.Count} readable meshes from AssetBundle. a:{a},s{s}");
         }
 
         public static bool TryFindPathAtoB(Vector3 a, Vector3 b,

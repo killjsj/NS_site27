@@ -1,13 +1,15 @@
-﻿using CentralAuth;
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
+using CentralAuth;
 using GameCore;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Core.UI.DisplayKit;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Modules.Lobby
 {
@@ -17,27 +19,28 @@ namespace NS_site27_api.Modules.Lobby
 
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Player.Verified -= Verified;
-            Exiled.Events.Handlers.Server.RoundStarted -= RoundStarted;
-            Exiled.Events.Handlers.Server.WaitingForPlayers -= WaitingForPlayers;
+            PlayerEvents.Joined -= Verified;
+            ServerEvents.RoundStarted -= RoundStarted;
+            ServerEvents.WaitingForPlayers -= WaitingForPlayers;
         }
 
         public override void OnEnable()
         {
-            Exiled.Events.Handlers.Player.Verified += Verified;
-            Exiled.Events.Handlers.Server.RoundStarted += RoundStarted;
-            Exiled.Events.Handlers.Server.WaitingForPlayers += WaitingForPlayers;
+            PlayerEvents.Joined += Verified;
+            ServerEvents.RoundStarted += RoundStarted;
+            ServerEvents.WaitingForPlayers += WaitingForPlayers;
         }
-        public void Verified(VerifiedEventArgs ev)
+        public void Verified(PlayerJoinedEventArgs ev)
         {
-            ev.Player.RoleManager.ServerSetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None, PlayerRoles.RoleSpawnFlags.All);
-            ev.Player.AddLayer("PlayerCountLayer");
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            player.ReferenceHub.roleManager.ServerSetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None, PlayerRoles.RoleSpawnFlags.All);
+            player.AddLayer("PlayerCountLayer");
         }
         public CoroutineHandle handle;
         public void RoundStarted()
         {
             _ = Timing.KillCoroutines(handle);
-            foreach (var item in Player.Enumerable)
+            foreach (Player item in Player.ReadyList)
             {
                 item.RemoveLayer("PlayerCountLayer");
             }
@@ -50,12 +53,12 @@ namespace NS_site27_api.Modules.Lobby
         public static string ShowingString = "";
         private IEnumerator<float> PlayerRefreshLoop()
         {
-            while (Round.IsLobby && RoundStart.singleton.Timer != -1)
+            while (!(Round.IsRoundEnded || Round.IsRoundStarted) && RoundStart.singleton.Timer != -1)
             {
                 try
                 {
                     string re = $"<size=23><color=#00FFFF>👥当前玩家数量:{ReferenceHub.GetPlayerCount(ClientInstanceMode.ReadyClient, ClientInstanceMode.Host, ClientInstanceMode.Dummy)} ";
-                    if (Round.IsLobbyLocked)
+                    if (RoundStart.LobbyLock)
                     {
                         re += "<color=yellow>大厅锁定 ";
 
@@ -73,7 +76,7 @@ namespace NS_site27_api.Modules.Lobby
                 }
                 catch (Exception e)
                 {
-                    Log.Error(e);
+                    Logger.Error(e);
                 }
                 yield return Timing.WaitForSeconds(0.2f);
             }

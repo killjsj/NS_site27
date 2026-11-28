@@ -1,5 +1,5 @@
 using CommandSystem;
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Modules.Voting;
 using System;
 
@@ -14,8 +14,8 @@ namespace NS_site27_api.Modules.Commands
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            var runner = Player.Get(sender);
-            if (runner == null || runner.KickPower < 3)
+            Player runner = Player.Get(sender);
+            if (runner == null || runner.ReferenceHub.serverRoles.KickPower < 3)
             {
                 response = "No permission.";
                 return false;
@@ -28,7 +28,7 @@ namespace NS_site27_api.Modules.Commands
             }
 
             string voteName = arguments.At(0);
-            long voteTime = arguments.Count > 1 && long.TryParse(arguments.At(1), out var t) ? t : 30;
+            long voteTime = arguments.Count > 1 && long.TryParse(arguments.At(1), out long t) ? t : 30;
 
             VotingModule.StartVote(voteName, voteTime);
             response = $"Vote \"{voteName}\" started for {voteTime}s.";

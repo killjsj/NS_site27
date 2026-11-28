@@ -1,9 +1,11 @@
-﻿using DisplayKit.Elements;
-using Exiled.API.Features;
+using DisplayKit;
+using DisplayKit.Elements;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core.UI.DisplayKit;
 using System;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Modules.Lobby
 {
@@ -44,12 +46,12 @@ namespace NS_site27_api.Modules.Lobby
         {
             try
             {
-                foreach (var item in canvas.Children)
+                foreach (IDisplayElement item in canvas.Children)
                 {
                     if (item.BaseElement.name == "PlayerCountText" && item is DisplayText t)
                     {
-                        var res = "";
-                        res = Round.IsLobby ? LobbyModule.ShowingString : "";
+                        string res = "";
+                        res = !Round.IsRoundStarted ? LobbyModule.ShowingString : "";
                         if (t.Content != res)
                         {
                             t.Content = res;
@@ -60,7 +62,7 @@ namespace NS_site27_api.Modules.Lobby
             }
             catch (Exception e)
             {
-                Log.Error(e);
+                Logger.Error(e);
             }
         }
     }

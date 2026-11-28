@@ -1,8 +1,9 @@
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Map;
-using Exiled.Events.EventArgs.Player;
-using Exiled.Events.EventArgs.Scp914;
-using Exiled.Events.EventArgs.Warhead;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Arguments.Scp914Events;
+using LabApi.Events.Arguments.ServerEvents;
+using LabApi.Events.Arguments.WarheadEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
 using PlayerRoles;
@@ -11,11 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
-using Log = Exiled.API.Features.Log;
-using MapHandlers = Exiled.Events.Handlers.Map;
-using Player = Exiled.API.Features.Player;
-using PlayerHandlers = Exiled.Events.Handlers.Player;
-using Scp914Handlers = Exiled.Events.Handlers.Scp914;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Modules.PlayerManagement
 {
@@ -38,61 +35,67 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         public static void Init()
         {
-            PlayerHandlers.InteractingElevator += InteractingElevator;
-            Scp914Handlers.ChangingKnobSetting += ChangingKnobSetting;
-            Scp914Handlers.Activating += Activating;
-            Exiled.Events.Handlers.Warhead.Starting += Starting;
-            Exiled.Events.Handlers.Warhead.Stopping += Stopping;
-            MapHandlers.AnnouncingNtfEntrance += AnnouncingNtfEntrance;
-            MapHandlers.AnnouncingChaosEntrance += AnnouncingChaosEntrance;
-            PlayerHandlers.ChangingRole += ChangingRole;
-            Exiled.Events.Handlers.Server.WaitingForPlayers += WaitingForPlayers;
-            Exiled.Events.Handlers.Player.Died += Died;
-            Exiled.Events.Handlers.Player.Left += Left;
+            PlayerEvents.InteractingElevator += InteractingElevator;
+            Scp914Events.KnobChanging += ChangingKnobSetting;
+            Scp914Events.Activating += Activating;
+            WarheadEvents.Starting += Starting;
+            WarheadEvents.Stopping += Stopping;
+            PlayerEvents.ChangingRole += ChangingRole;
+            ServerEvents.WaitingForPlayers += WaitingForPlayers;
+            PlayerEvents.Death += Died;
+            PlayerEvents.Left += Left;
+            ServerEvents.WaveRespawned += RespawnedTeam;
         }
 
         public static void Deinit()
         {
-            PlayerHandlers.InteractingElevator -= InteractingElevator;
-            Exiled.Events.Handlers.Warhead.Starting -= Starting;
-            Exiled.Events.Handlers.Warhead.Stopping -= Stopping;
-            Scp914Handlers.ChangingKnobSetting -= ChangingKnobSetting;
-            Scp914Handlers.Activating -= Activating;
-            MapHandlers.AnnouncingNtfEntrance -= AnnouncingNtfEntrance;
-            MapHandlers.AnnouncingChaosEntrance -= AnnouncingChaosEntrance;
-            PlayerHandlers.ChangingRole -= ChangingRole;
-            Exiled.Events.Handlers.Server.WaitingForPlayers -= WaitingForPlayers;
-            Exiled.Events.Handlers.Player.Died -= Died;
-            Exiled.Events.Handlers.Player.Left -= Left;
+            PlayerEvents.InteractingElevator -= InteractingElevator;
+            WarheadEvents.Starting -= Starting;
+            WarheadEvents.Stopping -= Stopping;
+            Scp914Events.KnobChanging -= ChangingKnobSetting;
+            Scp914Events.Activating -= Activating;
+            PlayerEvents.ChangingRole -= ChangingRole;
+            ServerEvents.WaitingForPlayers -= WaitingForPlayers;
+            PlayerEvents.Death -= Died;
+            PlayerEvents.Left -= Left;
+            ServerEvents.WaveRespawned -= RespawnedTeam;
         }
-        public static void Starting(StartingEventArgs ev)
+        public static void Starting(WarheadStartingEventArgs ev)
         {
-            NukeInteractions.Add(new NukeInteractInfo { Interactor = ev.Player, InteractTime = Time.time, acted = true });
+            Player player = ev.Player == null ? null : Player.Get(ev.Player.ReferenceHub);
+            NukeInteractions.Add(new NukeInteractInfo { Interactor = player, InteractTime = Time.time, acted = true });
         }
-        public static void Stopping(StoppingEventArgs ev)
+        public static void Stopping(WarheadStoppingEventArgs ev)
         {
-            NukeInteractions.Add(new NukeInteractInfo { Interactor = ev.Player, InteractTime = Time.time, acted = false });
+            Player player = ev.Player == null ? null : Player.Get(ev.Player.ReferenceHub);
+            NukeInteractions.Add(new NukeInteractInfo { Interactor = player, InteractTime = Time.time, acted = false });
         }
-        public static void ChangingRole(ChangingRoleEventArgs ev)
+        public static void ChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            if (Scp.Contains(ev.Player))
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player == null)
             {
-                RemoveScp(ev.Player);
+                return;
+            }
+
+            if (Scp.Contains(player))
+            {
+                RemoveScp(player);
             }
             _ = Timing.CallDelayed(0.2f, () =>
             {
-                if (IsScpRole(ev.Player.Role))
+                if (IsScpRole(player.Role))
                 {
-                    AddScp(ev.Player, ev.NewRole);
+                    AddScp(player, ev.NewRole);
                 }
                 else
                 {
-                    if (Scp.Contains(ev.Player))
+                    if (Scp.Contains(player))
                     {
-                        RemoveScp(ev.Player);
+                        RemoveScp(player);
                     }
                 }
-                PlayerManagerDisplayKitHUD.ClearCacheForPlayer(ev.Player);
+                PlayerManagerDisplayKitHUD.ClearCacheForPlayer(player);
 
             });
         }
@@ -116,7 +119,6 @@ namespace NS_site27_api.Modules.PlayerManagement
 
 
         public static HashSet<Player> Scp = new();
-        public static Hint shower;
         private static CoroutineHandle refresher;
         private static void WaitingForPlayers()
         {
@@ -128,22 +130,34 @@ namespace NS_site27_api.Modules.PlayerManagement
             }
             refresher = Timing.RunCoroutine(Refresher());
         }
-        private static void Died(DiedEventArgs ev)
+        private static void Died(PlayerDeathEventArgs ev)
         {
-            if (Scp.Contains(ev.Player))
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player == null)
             {
-                RemoveScp(ev.Player);
+                return;
             }
-            PlayerManagerDisplayKitHUD.ClearCacheForPlayer(ev.Player);
+
+            if (Scp.Contains(player))
+            {
+                RemoveScp(player);
+            }
+            PlayerManagerDisplayKitHUD.ClearCacheForPlayer(player);
         }
 
-        private static void Left(LeftEventArgs ev)
+        private static void Left(PlayerLeftEventArgs ev)
         {
-            if (Scp.Contains(ev.Player))
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player == null)
             {
-                RemoveScp(ev.Player);
+                return;
             }
-            PlayerManagerDisplayKitHUD.ClearCacheForPlayer(ev.Player);
+
+            if (Scp.Contains(player))
+            {
+                RemoveScp(player);
+            }
+            PlayerManagerDisplayKitHUD.ClearCacheForPlayer(player);
         }
 
         private static void AddScp(Player player, RoleTypeId role)
@@ -183,7 +197,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                         }
 
                         string t = "";
-                        while (Scp914q.TryDequeue(out var k))
+                        while (Scp914q.TryDequeue(out (Player p, Scp914KnobSetting knob, bool act) k))
                         {
                             string trans = k.knob switch
                             {
@@ -205,7 +219,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 }
                 catch (Exception e)
                 {
-                    Log.Error(e);
+                    Logger.Error(e);
                 }
                 yield return Timing.WaitForSeconds(0.2f);
             }
@@ -221,37 +235,49 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         public static (string str, float startTime) Scp914Str = ("", 0f);
 
-        public static void InteractingElevator(InteractingElevatorEventArgs ev)
+        public static void InteractingElevator(PlayerInteractingElevatorEventArgs ev)
         {
-            if (ev.IsAllowed && ev.Lift != null && ev.Player != null && ev.Lift.Status == Interactables.Interobjects.ElevatorChamber.ElevatorSequence.Ready)
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (ev.IsAllowed && ev.Elevator != null && player != null && ev.Elevator.IsReady)
             {
-                _ = ElevatorInteractions.RemoveAll(x => x.Interactor == ev.Player && (Time.time - x.InteractTime) < 0.3f);
-                ElevatorInteractions.Add(new ElevatorInteractInfo { InteractAt = ev.Player.Position, Interactor = ev.Player, InteractTime = Time.time });
+                _ = ElevatorInteractions.RemoveAll(x => x.Interactor == player && (Time.time - x.InteractTime) < 0.3f);
+                ElevatorInteractions.Add(new ElevatorInteractInfo { InteractAt = player.Position, Interactor = player, InteractTime = Time.time });
             }
         }
 
-        public static void ChangingKnobSetting(ChangingKnobSettingEventArgs ev)
+        public static void ChangingKnobSetting(Scp914KnobChangingEventArgs ev)
         {
-            Scp914q.Enqueue((ev.Player, ev.KnobSetting, false));
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player != null)
+            {
+                Scp914q.Enqueue((player, ev.KnobSetting, false));
+            }
         }
 
-        public static void Activating(ActivatingEventArgs ev)
+        public static void Activating(Scp914ActivatingEventArgs ev)
         {
-            Scp914q.Enqueue((ev.Player, ev.KnobSetting, true));
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player != null)
+            {
+                Scp914q.Enqueue((player, ev.KnobSetting, true));
+            }
         }
         public static void UpdateTip()
         {
             CurrentTip = PlayerManagementModule.Get().Config.tips.RandomItem();
         }
-        public static void AnnouncingNtfEntrance(AnnouncingNtfEntranceEventArgs ev)
+        public static void RespawnedTeam(WaveRespawnedEventArgs ev)
         {
-            UpdateTip();
-            ntfWave++;
-        }
-        public static void AnnouncingChaosEntrance(AnnouncingChaosEntranceEventArgs ev)
-        {
-            UpdateTip();
-            ChaosCount++;
+            if (ev.Wave is LabApi.Features.Wrappers.MtfWave)
+            {
+                UpdateTip();
+                ntfWave++;
+            }
+            else if (ev.Wave is LabApi.Features.Wrappers.ChaosWave)
+            {
+                UpdateTip();
+                ChaosCount++;
+            }
         }
     }
 }

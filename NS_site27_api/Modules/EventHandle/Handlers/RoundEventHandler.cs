@@ -1,6 +1,5 @@
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Server;
 using LabApi.Events.Arguments.ServerEvents;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MessageModule;
 using PlayerRoles;
@@ -27,9 +26,9 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
         {
         }
 
-        public static void OnRespawningTeam(RespawningTeamEventArgs ev)
+        public static void OnRespawningTeam(WaveRespawningEventArgs ev)
         {
-            if (!ev.Wave.IsMiniWave)
+            if (ev.Wave is not LabApi.Features.Wrappers.MiniRespawnWave)
             {
                 return;
             }
@@ -44,18 +43,18 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
                     _ = WaveSpawner.SpawnWave(new ChaosSpawnWave());
                     break;
             }
-            ev.Wave.Timer.SetTime(0);
+            ev.Wave.TimeLeft = 0;
         }
 
-        public static void OnRoundEnded(Exiled.Events.EventArgs.Server.RoundEndedEventArgs ev)
+        public static void OnRoundEnded(RoundEndedEventArgs ev)
         {
-            var module = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
+            ItemCleanerModule module = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
             if (module == null)
             {
                 return;
             }
 
-            var cfg = module.GetConfig();
+            EventHandleConfig cfg = module.GetConfig();
             if (!cfg.RoundEndFF)
             {
                 return;
@@ -63,7 +62,7 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
 
             ServerConsole.FriendlyFire = true;
             ServerConfigSynchronizer.RefreshAllConfigs();
-            foreach (var player in Player.Enumerable)
+            foreach (Player player in Player.ReadyList)
             {
                 player.AddHint("RoundEndff", 2, x => new MsgUpdateResult() { Content = cfg.RoundEndFFText });
             }
@@ -73,7 +72,7 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
         {
             BroadcastHandler.Stop();
 
-            var module = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
+            ItemCleanerModule module = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
             if (module != null)
             {
                 module.NotTodayScp.Clear();

@@ -1,6 +1,8 @@
 using AudioManagerAPI.Defaults;
+using AudioManagerAPI.Speakers.State;
 using CommandSystem;
-using Exiled.API.Features;
+using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 using MEC;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
@@ -14,12 +16,11 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 using UnityEngine;
-using Player = Exiled.API.Features.Player;
-using Round = Exiled.API.Features.Round;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Modules.LobbyMusic
 {
@@ -69,7 +70,7 @@ namespace NS_site27_api.Modules.LobbyMusic
             if (arguments.Count < 1) { response = "需要歌曲ID!"; return false; }
             if (LobbyMusicManager.Instance == null) { response = "点歌系统未初始化"; return false; }
             if (LobbyMusicManager.Instance.AdminOverride && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "管理员已禁止点歌!"; return false; }
-            if (Round.InProgress && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "回合已开始，禁止点歌!"; return false; }
+            if (Round.IsRoundInProgress && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "回合已开始，禁止点歌!"; return false; }
 
             LobbyMusicManager.Instance.WaitForProcess.Enqueue(new SongReq(arguments.At(0), Player.Get(sender)));
             response = "点歌请求已提交!";
@@ -89,9 +90,9 @@ namespace NS_site27_api.Modules.LobbyMusic
             if (arguments.Count < 1) { response = "需要歌曲ID!"; return false; }
             if (LobbyMusicManager.Instance == null) { response = "点歌系统未初始化"; return false; }
             if (LobbyMusicManager.Instance.AdminOverride && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "管理员已禁止点歌!"; return false; }
-            if (Round.InProgress && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "回合已开始，禁止点歌!"; return false; }
+            if (Round.IsRoundInProgress && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "回合已开始，禁止点歌!"; return false; }
 
-            LobbyMusicManager.Instance.WaitForProcess.Enqueue(new SongReq(arguments.At(0), Player.Get(sender), SongSource.MonsterSiren));
+			LobbyMusicManager.Instance.WaitForProcess.Enqueue(new SongReq(arguments.At(0), Player.Get(sender), SongSource.MonsterSiren));
             response = "点歌请求已提交!";
             return true;
         }
@@ -169,9 +170,9 @@ namespace NS_site27_api.Modules.LobbyMusic
         public void Init()
         {
             Instance = this;
-            Exiled.Events.Handlers.Server.WaitingForPlayers += OnWaitingForPlayers;
-            Exiled.Events.Handlers.Server.RoundStarted += OnRoundStarted;
-            Exiled.Events.Handlers.Server.RestartingRound += OnRestartingRound;
+            ServerEvents.WaitingForPlayers += OnWaitingForPlayers;
+            ServerEvents.RoundStarted += OnRoundStarted;
+            ServerEvents.RoundRestarted += OnRestartingRound;
             _cts = new CancellationTokenSource();
         }
 
@@ -183,13 +184,13 @@ namespace NS_site27_api.Modules.LobbyMusic
             }
 
             Instance = null;
-            Exiled.Events.Handlers.Server.WaitingForPlayers -= OnWaitingForPlayers;
-            Exiled.Events.Handlers.Server.RoundStarted -= OnRoundStarted;
-            Exiled.Events.Handlers.Server.RestartingRound -= OnRestartingRound;
+            ServerEvents.WaitingForPlayers -= OnWaitingForPlayers;
+            ServerEvents.RoundStarted -= OnRoundStarted;
+            ServerEvents.RoundRestarted -= OnRestartingRound;
             _cts?.Cancel();
             _cts?.Dispose();
             DestroySpeaker();
-            foreach (var file in _tempFiles)
+            foreach (string file in _tempFiles)
             {
                 if (File.Exists(file))
                 {
@@ -210,7 +211,7 @@ namespace NS_site27_api.Modules.LobbyMusic
             _cts?.Cancel();
             _cts = new CancellationTokenSource();
             DestroySpeaker();
-            foreach (var file in _tempFiles)
+            foreach (string file in _tempFiles)
             {
                 if (File.Exists(file))
                 {
@@ -240,14 +241,14 @@ namespace NS_site27_api.Modules.LobbyMusic
             while (sessionId == currentSid && TotalTime > 0)
             {
                 yield return Timing.WaitForSeconds(0.5f);
-                var state = DefaultAudioManager.Instance.GetSessionState(currentSid);
+                SpeakerState state = DefaultAudioManager.Instance.GetSessionState(currentSid);
                 if (state?.PhysicalSpeaker is DefaultSpeakerToyAdapter adapter)
                 {
                     float pos = adapter.GetPlaybackPosition();
                     current = pos;
                     if (Time.time - _songStartTime >= (float)TotalTime + 0.5f)
                     {
-                        foreach (var file in _tempFiles)
+                        foreach (string file in _tempFiles)
                         {
                             if (File.Exists(file))
                             {
@@ -264,14 +265,14 @@ namespace NS_site27_api.Modules.LobbyMusic
                     DestroySpeaker();
                     yield break;
                 }
-                foreach (var player in Player.Enumerable)
+                foreach (Player player in Player.ReadyList)
                 {
-                    if (player.Role.Type == PlayerRoles.RoleTypeId.None)
+                    if (player.Role == PlayerRoles.RoleTypeId.None)
                     {
-                        player.RoleManager.ServerSetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None, PlayerRoles.RoleSpawnFlags.UseSpawnpoint);
+                        player.ReferenceHub.roleManager.ServerSetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None, PlayerRoles.RoleSpawnFlags.UseSpawnpoint);
                         _ = Timing.CallDelayed(0.2f, () =>
                         {
-                            player.RoleManager.ServerSetRole(PlayerRoles.RoleTypeId.Spectator, PlayerRoles.RoleChangeReason.None);
+                            player.ReferenceHub.roleManager.ServerSetRole(PlayerRoles.RoleTypeId.Spectator, PlayerRoles.RoleChangeReason.None);
 
                         });
                     }
@@ -298,11 +299,11 @@ namespace NS_site27_api.Modules.LobbyMusic
             _readyToNext = true;
         }
 
-        public bool SongPlayable => Round.IsLobby || AdminOverrideEnable;
+        public bool SongPlayable => !(Round.IsRoundEnded || Round.IsRoundStarted) || AdminOverrideEnable;
 
         public IEnumerator<float> ProcessQueue()
         {
-            Log.Info("start!");
+            Logger.Info("start!");
             while (true)
             {
                 yield return Timing.WaitForSeconds(0.4f);
@@ -330,7 +331,7 @@ namespace NS_site27_api.Modules.LobbyMusic
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    Log.Info($"正在加载歌曲 {songId}");
+                    Logger.Info($"正在加载歌曲 {songId}");
                     _processing.player?.SendConsoleMessage($"歌曲加载中 - 解析... ({songId})", "yellow");
                     _processing.player?.AddHint("SongPlayProcessing", 3f, $"歌曲 {songId} 开始解析", PriorityLevel.Lowest);
 
@@ -340,18 +341,18 @@ namespace NS_site27_api.Modules.LobbyMusic
 
                     if (_processing.source == SongSource.NeteaseCloud)
                     {
-                        var urlTask = _api.GetSongUrl(songId, NeteaseMusicAPI.QualityLevel.STANDARD, new Dictionary<string, string>());
-                        var detailTask = _api.GetSongDetail(songId);
+                        Task<Result<SongUrlResponse>> urlTask = _api.GetSongUrl(songId, NeteaseMusicAPI.QualityLevel.STANDARD, new Dictionary<string, string>());
+                        Task<Result<SongDetailResponse>> detailTask = _api.GetSongDetail(songId);
                         await Task.WhenAll(urlTask, detailTask);
 
-                        var urlResult = await urlTask;
-                        var detailResult = await detailTask;
+                        Result<SongUrlResponse> urlResult = await urlTask;
+                        Result<SongDetailResponse> detailResult = await detailTask;
 
                         if (urlResult.exception != null)
                         {
-                            Log.Info($"获取歌曲URL失败: {urlResult.exception}");
+                            Logger.Info($"获取歌曲URL失败: {urlResult.exception}");
                             _processing.player?.SendConsoleMessage("获取歌曲链接失败", "red");
-                    _readyToNext = true; _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 获取歌曲链接失败!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
+                            _readyToNext = true; _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 获取歌曲链接失败!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
                             retries--;
                             continue;
                         }
@@ -361,7 +362,7 @@ namespace NS_site27_api.Modules.LobbyMusic
                             downloadUrl = urlResult.result.data[0].url;
                             songName = detailResult.result.songs[0].name;
 
-                            var lyricResult = await _api.GetLyric(songId, new());
+                            LyricResponse lyricResult = await _api.GetLyric(songId, new());
                             if (lyricResult?.code == 200 && !string.IsNullOrEmpty(lyricResult.lrc?.lyric))
                             {
                                 lrcContent = lyricResult.lrc.lyric;
@@ -372,26 +373,26 @@ namespace NS_site27_api.Modules.LobbyMusic
                     {
                         string apiUrl = $"https://monster-siren.hypergryph.com/api/song/{songId}";
                         using var http = new HttpClient();
-                        var response = await http.GetStringAsync(apiUrl);
+                        string response = await http.GetStringAsync(apiUrl);
                         var json = JObject.Parse(response);
-                        var data = json["data"];
+                        JToken data = json["data"];
                         if (data == null)
                         {
-                            Log.Error($"MSR 歌曲数据为空: {songId}");
+                            Logger.Error($"MSR 歌曲数据为空: {songId}");
                             _processing.player?.SendConsoleMessage("歌曲数据获取失败", "red");
-                    _readyToNext = true; _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 数据获取失败!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
+                            _readyToNext = true; _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 数据获取失败!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
                             _readyToNext = true;
                             return;
                         }
 
                         songName = data["name"]?.ToString() ?? "未知";
                         downloadUrl = data["sourceUrl"]?.ToString();
-                        var lyricUrl = data["lyricUrl"]?.ToString();
+                        string lyricUrl = data["lyricUrl"]?.ToString();
 
                         if (string.IsNullOrEmpty(downloadUrl))
                         {
                             _processing.player?.SendConsoleMessage("该歌曲无播放链接", "red");
-                    _readyToNext = true; _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 无播放链接!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
+                            _readyToNext = true; _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 无播放链接!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
                             _readyToNext = true;
                             return;
                         }
@@ -404,13 +405,13 @@ namespace NS_site27_api.Modules.LobbyMusic
                     }
 
                     _processing.player?.SendConsoleMessage("解析完成，准备下载", "green");
-                _processing.player?.AddHint("SongPlayProcessing", 3f, $"歌曲 {songId} 解析完成", PriorityLevel.Lowest);
+                    _processing.player?.AddHint("SongPlayProcessing", 3f, $"歌曲 {songId} 解析完成", PriorityLevel.Lowest);
                     await StartPlayback(downloadUrl, songName, lrcContent, ct);
                     return;
                 }
                 catch (OperationCanceledException)
                 {
-                    Log.Info($"歌曲 {songId} 被取消");
+                    Logger.Info($"歌曲 {songId} 被取消");
                     _processing.player?.SendConsoleMessage("点歌已被取消", "yellow");
                     _readyToNext = true; _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 加载被取消!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
 
@@ -418,11 +419,11 @@ namespace NS_site27_api.Modules.LobbyMusic
                 }
                 catch (Exception ex)
                 {
-                    Log.Error($"处理歌曲 {songId} 时出错: {ex}");
+                    Logger.Error($"处理歌曲 {songId} 时出错: {ex}");
                     if (retries == 0)
                     {
                         _processing.player?.SendConsoleMessage($"歌曲加载失败: {ex.Message}", "red");
-                    _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 播放准备失败! 详情查看控制台",NoticeCircleColor:Color.red,Priority: PriorityLevel.Low);
+                        _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 播放准备失败! 详情查看控制台", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
                         _readyToNext = true;
                         return;
                     }
@@ -437,7 +438,7 @@ namespace NS_site27_api.Modules.LobbyMusic
             if (string.IsNullOrEmpty(url))
             {
                 _processing.player?.SendConsoleMessage("歌曲链接无效", "red");
-                    _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 歌曲链接无效!",NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
+                _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 歌曲链接无效!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
                 _readyToNext = true;
                 return;
             }
@@ -448,21 +449,21 @@ namespace NS_site27_api.Modules.LobbyMusic
             string tempOggFile = Path.Combine(Path.GetTempPath(), $"{guid}.ogg");
             try
             {
-                Log.Info($"开始下载: {name}");
+                Logger.Info($"开始下载: {name}");
                 _processing.player?.SendConsoleMessage("歌曲下载中...", "green");
                 _processing.player?.AddHint("SongPlayProcessing", 3f, $"歌曲 {name} 下载中", PriorityLevel.Lowest);
 
                 using (var httpClient = new HttpClient())
                 {
-                    using var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+                    using HttpResponseMessage response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
                     _ = response.EnsureSuccessStatusCode();
-                    using var fileStream = File.OpenWrite(tempFile);
+                    using FileStream fileStream = File.OpenWrite(tempFile);
                     await response.Content.CopyToAsync(fileStream);
                 }
 
                 ct.ThrowIfCancellationRequested();
 
-                Log.Info($"Loading {_processing.id} - decoding");
+                Logger.Info($"Loading {_processing.id} - decoding");
                 _processing.player?.SendConsoleMessage("歌曲加载 - 解码中", "green");
                 _processing.player?.AddHint("SongPlayProcessing", 3f, $"歌曲 {name} 解码中", PriorityLevel.Lowest);
 
@@ -504,7 +505,7 @@ namespace NS_site27_api.Modules.LobbyMusic
                 if (!SongPlayable)
                 {
                     _processing.player?.SendConsoleMessage("播放被阻止（当前禁止点歌）", "red");
-                    _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 播放被阻止!（当前禁止点歌）",NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
+                    _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 播放被阻止!（当前禁止点歌）", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
                     _readyToNext = true;
                     return;
                 }
@@ -526,24 +527,24 @@ namespace NS_site27_api.Modules.LobbyMusic
                         monitor = Timing.RunCoroutine(MonitorPlaybackEnd(), Segment.LateUpdate);
                     }
 
-                    Log.Info($"歌曲播放开始: {name}");
-                    _processing.player?.AddHint("SongPlayStart", 3f, $"歌曲 {name} 播放成功!",PriorityLevel.Low);
+                    Logger.Info($"歌曲播放开始: {name}");
+                    _processing.player?.AddHint("SongPlayStart", 3f, $"歌曲 {name} 播放成功!", PriorityLevel.Low);
                     _processing.player?.SendConsoleMessage("歌曲播放成功!", "green");
 
                 });
             }
             catch (OperationCanceledException)
             {
-                Log.Info($"歌曲 {name} 加载被取消");
-                    _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 加载被取消!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
+                Logger.Info($"歌曲 {name} 加载被取消");
+                _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 加载被取消!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
                 _readyToNext = true;
                 throw;
             }
             catch (Exception ex)
             {
-                Log.Error($"播放准备失败: {ex}");
+                Logger.Error($"播放准备失败: {ex}");
                 _processing.player?.SendConsoleMessage($"播放失败: {ex.Message}", "red");
-                    _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 播放准备失败! 详情查看控制台",NoticeCircleColor:Color.red,Priority: PriorityLevel.Low);
+                _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 播放准备失败! 详情查看控制台", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
                 _readyToNext = true;
                 throw;
             }
@@ -555,9 +556,9 @@ namespace NS_site27_api.Modules.LobbyMusic
             if (!string.IsNullOrEmpty(lrcContent))
             {
                 var regex = new System.Text.RegularExpressions.Regex(@"\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)");
-                foreach (var line in lrcContent.Split('\n'))
+                foreach (string line in lrcContent.Split('\n'))
                 {
-                    var match = regex.Match(line);
+                    Match match = regex.Match(line);
                     if (!match.Success)
                     {
                         continue;
@@ -588,21 +589,21 @@ namespace NS_site27_api.Modules.LobbyMusic
             {
                 StopLyrics();
                 _lrcLines = ParseLrc(lrcContent);
-                foreach (var item in Player.Enumerable)
+                foreach (Player item in Player.ReadyList)
                 {
                     item.AddLayer("lyDisplay");
                 }
             }
             catch (Exception e)
             {
-                Log.Error(e);
+                Logger.Error(e);
             }
         }
 
         public void StopLyrics()
         {
             _lrcLines = null;
-            foreach (var item in Player.Enumerable)
+            foreach (Player item in Player.ReadyList)
             {
                 item.RemoveLayer("lyDisplay");
             }

@@ -1,4 +1,4 @@
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Modules.MySQL;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -37,12 +37,12 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return 0;
             }
 
-            if (ViolationCache.TryGetValue(player.UserId, out var c))
+            if (ViolationCache.TryGetValue(player.UserId, out int c))
             {
                 return c;
             }
 
-            var sql = SQL;
+            MySQLConnect sql = SQL;
             if (sql == null)
             {
                 return 0;

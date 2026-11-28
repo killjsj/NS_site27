@@ -1,4 +1,4 @@
-using Exiled.API.Interfaces;
+using LabApi.Loader;
 using MEC;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -22,11 +22,11 @@ namespace NS_site27_api.Core
         public static List<IModule> Modules { get; } = new List<IModule>();
         public static List<CoroutineHandle> ClearOnEnd { get; } = new List<CoroutineHandle>();
 
-        public static string ConfigFolder => Instance.ConfigPath;
+        public static string ConfigFolder => ConfigurationLoader.GetConfigDirectory(Instance).FullName;
 
         public static CoroutineHandle RunCoroutine(IEnumerator<float> coroutine, bool stopOnEnd = true)
         {
-            var ch = Timing.RunCoroutine(coroutine);
+            CoroutineHandle ch = Timing.RunCoroutine(coroutine);
             if (stopOnEnd)
             {
                 ClearOnEnd.Add(ch);
@@ -40,7 +40,7 @@ namespace NS_site27_api.Core
         }
         public static void RestartingRound()
         {
-            foreach (var item in ClearOnEnd)
+            foreach (CoroutineHandle item in ClearOnEnd)
             {
                 if (item.IsRunning)
                 {
@@ -69,7 +69,7 @@ namespace NS_site27_api.Core
         }
     }
 
-    public class PluginConfig : IConfig
+    public class PluginConfig
     {
         [Description("插件是否启用")]
         public bool IsEnabled { get; set; } = true;

@@ -1,29 +1,32 @@
-using Exiled.API.Enums;
-using Exiled.API.Extensions;
-using Exiled.API.Features;
-using Exiled.API.Features.Items;
-using Exiled.API.Features.Roles;
-using Exiled.Events.EventArgs.Map;
-using Exiled.Events.EventArgs.Player;
-using Exiled.Events.EventArgs.Scp049;
-using Exiled.Events.EventArgs.Server;
+
+
 using Interactables.Interobjects;
 using InventorySystem;
 using InventorySystem.Items;
 using InventorySystem.Items.Firearms.Modules.Scp127;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Arguments.Scp049Events;
+using LabApi.Events.Arguments.Scp079Events;
+using LabApi.Events.Arguments.ServerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Console;
+using LabApi.Features.Extensions;
+using LabApi.Features.Wrappers;
+using MapGeneration.Distributors;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Core.UI.DisplayKit;
 using NS_site27_api.Modules.MySQL;
 using PlayerRoles;
+using PlayerRoles.PlayableScps.Scp079;
+using PlayerRoles.Spectating;
+using PlayerStatsSystem;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
-using MapHandlers = Exiled.Events.Handlers.Map;
-using Player = Exiled.API.Features.Player;
-using PlayerHandlers = Exiled.Events.Handlers.Player;
-using ServerHandlers = Exiled.Events.Handlers.Server;
 
 namespace NS_site27_api.Modules.PlayerManagement
 {
@@ -31,25 +34,26 @@ namespace NS_site27_api.Modules.PlayerManagement
     {
         public override string ModuleName => "PlayerManagement";
 
+        [Obsolete]
         public override void OnEnable()
         {
 
-            PlayerHandlers.ChangingRole += OnChangingRole;
-            PlayerHandlers.Verified += OnVerified;
-            PlayerHandlers.Died += OnDied;
-            PlayerHandlers.Escaped += OnEscaped;
-            PlayerHandlers.Shot += Shot;
-            PlayerHandlers.DroppingAmmo += DroppingAmmo;
-            PlayerHandlers.ChangedItem += ChangedItem;
-            PlayerHandlers.Left += OnLeft;
-            PlayerHandlers.Hurting += Hurting;
-            ServerHandlers.RestartingRound += OnRestarting;
-            ServerHandlers.WaitingForPlayers += OnWaiting;
-            ServerHandlers.RoundEnded += OnRoundEnded;
-            MapHandlers.GeneratorActivating += OnGeneratorActivating;
-            Exiled.Events.Handlers.Scp079.GainingExperience += GainingExperience;
-            Exiled.Events.Handlers.Scp049.FinishingRecall += FinishingRecall;
-            Exiled.Events.Handlers.Player.UsedItem += UsedItem;
+            PlayerEvents.ChangingRole += OnChangingRole;
+            PlayerEvents.Joined += OnVerified;
+            PlayerEvents.Death += OnDied;
+            PlayerEvents.Escaped += OnEscaped;
+            PlayerEvents.ShotWeapon += Shot;
+            PlayerEvents.DroppingAmmo += DroppingAmmo;
+            PlayerEvents.ChangedItem += ChangedItem;
+            PlayerEvents.Left += OnLeft;
+            PlayerEvents.Hurting += Hurting;
+            ServerEvents.RoundRestarted += OnRestarting;
+            ServerEvents.WaitingForPlayers += OnWaiting;
+            ServerEvents.RoundEnded += OnRoundEnded;
+            ServerEvents.GeneratorActivating += OnGeneratorActivating;
+            Scp079Events.GainingExperience += GainingExperience;
+            Scp049Events.ResurrectedBody += FinishingRecall;
+            PlayerEvents.UsedItem += UsedItem;
             Scp127TierManagerModule.ServerOnLevelledUp += Scp127TierManagerModule_ServerOnLevelledUp;
             PlayerHUDManager.Init();
             StaticUnityMethods.OnUpdate += StaticUnityMethods_OnUpdate;
@@ -58,46 +62,47 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         private void StaticUnityMethods_OnUpdate()
         {
-            foreach (var item in ReferenceHub.AllHubs)
+            foreach (ReferenceHub item in ReferenceHub.AllHubs)
             {
                 item.inventory.Network_syncMovementLimiter = 9999f;
             }
         }
 
+        [Obsolete]
         public override void OnDisable()
         {
-            PlayerHandlers.ChangingRole -= OnChangingRole;
-            PlayerHandlers.DroppingAmmo -= DroppingAmmo;
-            PlayerHandlers.Verified -= OnVerified;
-            PlayerHandlers.Died -= OnDied;
-            PlayerHandlers.Shot -= Shot;
-            PlayerHandlers.Hurting -= Hurting;
-            PlayerHandlers.Escaped -= OnEscaped;
-            Exiled.Events.Handlers.Player.UsedItem -= UsedItem;
-            PlayerHandlers.Left -= OnLeft;
-            PlayerHandlers.ChangedItem -= ChangedItem;
-            ServerHandlers.RestartingRound -= OnRestarting;
-            ServerHandlers.WaitingForPlayers -= OnWaiting;
-            ServerHandlers.RoundEnded -= OnRoundEnded;
-            Exiled.Events.Handlers.Scp079.GainingExperience -= GainingExperience;
-            Exiled.Events.Handlers.Scp049.FinishingRecall -= FinishingRecall;
+            PlayerEvents.ChangingRole -= OnChangingRole;
+            PlayerEvents.DroppingAmmo -= DroppingAmmo;
+            PlayerEvents.Joined -= OnVerified;
+            PlayerEvents.Death -= OnDied;
+            PlayerEvents.ShotWeapon -= Shot;
+            PlayerEvents.Hurting -= Hurting;
+            PlayerEvents.Escaped -= OnEscaped;
+            PlayerEvents.UsedItem -= UsedItem;
+            PlayerEvents.Left -= OnLeft;
+            PlayerEvents.ChangedItem -= ChangedItem;
+            ServerEvents.RoundRestarted -= OnRestarting;
+            ServerEvents.WaitingForPlayers -= OnWaiting;
+            ServerEvents.RoundEnded -= OnRoundEnded;
+            Scp079Events.GainingExperience -= GainingExperience;
+            Scp049Events.ResurrectedBody -= FinishingRecall;
             Scp127TierManagerModule.ServerOnLevelledUp -= Scp127TierManagerModule_ServerOnLevelledUp;
             StaticUnityMethods.OnUpdate -= StaticUnityMethods_OnUpdate;
 
-            MapHandlers.GeneratorActivating -= OnGeneratorActivating;
+            ServerEvents.GeneratorActivating -= OnGeneratorActivating;
 
             PlayerHUDManager.Deinit();
         }
-        public void DroppingAmmo(DroppingAmmoEventArgs ev)
+        public void DroppingAmmo(PlayerDroppingAmmoEventArgs ev)
         {
             ev.IsAllowed = false;
         }
-        public void ChangedItem(ChangedItemEventArgs ev)
+        public void ChangedItem(PlayerChangedItemEventArgs ev)
         {
-
+            Player player = Player.Get(ev.Player.ReferenceHub);
             try
             {
-                if (ev.Player == null)
+                if (player == null)
                 {
                     return;
                 }
@@ -105,24 +110,30 @@ namespace NS_site27_api.Modules.PlayerManagement
                 foreach (ItemType itemType in allItems)
                 {
                     if (GetItemBase(itemType)?.Category != ItemCategory.Ammo) { continue; }
-                    ev.Player.Inventory.ServerSetAmmo(itemType, 200);
+                    player.Inventory.ServerSetAmmo(itemType, 200);
                 }
             }
-            catch (Exception e) { Log.Warn($"[PM] ChangedItem: {e}"); }
+            catch (Exception e) { Logger.Warn($"[PM] ChangedItem: {e}"); }
 
         }
-        public void Hurting(HurtingEventArgs ev)
+        public void Hurting(PlayerHurtingEventArgs ev)
         {
-            if (ev.Player != null && ev.DamageHandler.Type == DamageType.Scp207)
+            if (ev.Player != null
+                && ev.DamageHandler is UniversalDamageHandler universal
+                && universal.TranslationId == DeathTranslations.Scp207.Id)
             {
                 ev.IsAllowed = false;
             }
         }
-        public void Shot(ShotEventArgs ev)
+
+        //[Obsolete]
+        public void Shot(PlayerShotWeaponEventArgs ev)
         {
-            if (ev.Player != null && ev.Item.Type != ItemType.ParticleDisruptor && ev.Item is Firearm firearm)
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            Item item = ev.FirearmItem == null ? null : Item.Get(ev.FirearmItem.Serial);
+            if (player != null && item != null && item.Type != ItemType.ParticleDisruptor)
             {
-                ev.Player.SetAmmo(firearm.AmmoType, 120);
+                player.SetAmmo(ev.FirearmItem.AmmoType, 120);
             }
         }
         private void Scp127TierManagerModule_ServerOnLevelledUp(InventorySystem.Items.Firearms.Firearm obj)
@@ -133,9 +144,12 @@ namespace NS_site27_api.Modules.PlayerManagement
                 _ = PlayerDataManager.AddPoint(player, 1, AddPointReason.Scp127Upgrade);
             }
         }
-        private void UsedItem(UsedItemEventArgs ev)
+
+        [Obsolete]
+        private void UsedItem(PlayerUsedItemEventArgs ev)
         {
-            if (ev.Player == null)
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player == null || ev.Item == null)
             {
                 return;
             }
@@ -151,181 +165,202 @@ namespace NS_site27_api.Modules.PlayerManagement
                 case ItemType.SCP1344:
                 case ItemType.SCP1509:
                 case ItemType.Scp021J:
-                    _ = PlayerDataManager.AddPoint(ev.Player, 1, AddPointReason.UseScpItem);
+                    _ = PlayerDataManager.AddPoint(player, 1, AddPointReason.UseScpItem);
                     break;
             }
         }
-        private void FinishingRecall(FinishingRecallEventArgs ev)
+        private void FinishingRecall(Scp049ResurrectedBodyEventArgs ev)
         {
-            if (ev.IsAllowed)
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player != null)
             {
-                _ = PlayerDataManager.AddPoint(ev.Player, 1, AddPointReason.Scp049Revive);
+                _ = PlayerDataManager.AddPoint(player, 1, AddPointReason.Scp049Revive);
             }
         }
-        private void GainingExperience(Exiled.Events.EventArgs.Scp079.GainingExperienceEventArgs ev)
+        private void GainingExperience(Scp079GainingExperienceEventArgs ev)
         {
-            if (ev.Player == null)
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player == null)
             {
                 return;
             }
 
-            switch (ev.GainType)
+            switch (ev.Reason)
             {
-                case PlayerRoles.PlayableScps.Scp079.Scp079HudTranslation.ExpGainHidStopped:
-                    _ = PlayerDataManager.AddPoint(ev.Player, 1, AddPointReason.Scp079StopHid);
+                case Scp079HudTranslation.ExpGainHidStopped:
+                    _ = PlayerDataManager.AddPoint(player, 1, AddPointReason.Scp079StopHid);
                     break;
-                case PlayerRoles.PlayableScps.Scp079.Scp079HudTranslation.ExpGainBlockingHuman:
-                    _ = PlayerDataManager.AddPoint(ev.Player, 1, AddPointReason.Scp079BlockHuman);
+                case Scp079HudTranslation.ExpGainBlockingHuman:
+                    _ = PlayerDataManager.AddPoint(player, 1, AddPointReason.Scp079BlockHuman);
                     break;
-                case PlayerRoles.PlayableScps.Scp079.Scp079HudTranslation.ExpGainTeammateProtection:
-                    _ = PlayerDataManager.AddPoint(ev.Player, 1, AddPointReason.Scp079ProtectTeammate);
+                case Scp079HudTranslation.ExpGainTeammateProtection:
+                    _ = PlayerDataManager.AddPoint(player, 1, AddPointReason.Scp079ProtectTeammate);
                     break;
-                case PlayerRoles.PlayableScps.Scp079.Scp079HudTranslation.ExpGainTerminationAssist:
-                    _ = PlayerDataManager.AddPoint(ev.Player, 1, AddPointReason.Scp079KillAssist);
+                case Scp079HudTranslation.ExpGainTerminationAssist:
+                    _ = PlayerDataManager.AddPoint(player, 1, AddPointReason.Scp079KillAssist);
                     break;
             }
         }
         private MySQLConnect SQL => Plugin.Instance?.connect;
 
-        private async void OnVerified(VerifiedEventArgs ev)
+        private async void OnVerified(PlayerJoinedEventArgs ev)
         {
             try
             {
-                if (ev.Player == null || ev.Player.IsNPC)
+                Player player = Player.Get(ev.Player.ReferenceHub);
+                if (player == null || player.IsDummy)
                 {
                     return;
                 }
 
-                var sql = SQL;
+                MySQLConnect sql = SQL;
                 if (sql != null)
                 {
-                    _ = PlayerDataManager.GetServerTime(ev.Player);
-                    _ = sql.UpdateAsync(ev.Player.UserId, ev.Player.Nickname, last_time: DateTime.Now, ip: ev.Player.IPAddress);
+                    _ = PlayerDataManager.GetServerTime(player);
+                    _ = sql.UpdateAsync(player.UserId, player.Nickname, last_time: DateTime.Now, ip: player.IpAddress);
                 }
 
-                PlayerHUDManager.RegisterPlayer(ev.Player);
+                PlayerHUDManager.RegisterPlayer(player);
             }
-            catch (Exception ex) { Log.Error($"[PM] OnVerified: {ex}"); }
+            catch (Exception ex) { Logger.Error($"[PM] OnVerified: {ex}"); }
         }
         public static ItemBase GetItemBase(ItemType type)
         {
-            return !InventoryItemLoader.AvailableItems.TryGetValue(type, out var value) ? null : value;
+            return !InventoryItemLoader.AvailableItems.TryGetValue(type, out ItemBase value) ? null : value;
         }
         public static ItemType[] allItems = null;
-        private void OnChangingRole(ChangingRoleEventArgs ev)
+        private void OnChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            _ = Timing.CallDelayed(0.4f, () =>
-            {
-                try
-                {
-                    if (ev.Player == null)
-                    {
-                        return;
-                    }
-                    allItems ??= (ItemType[])Enum.GetValues(typeof(ItemType));
-                    foreach (ItemType itemType in allItems)
-                    {
-                        if (GetItemBase(itemType)?.Category != ItemCategory.Ammo) { continue; }
-                        ev.Player.Inventory.ServerSetAmmo(itemType, 200);
-                    }
-                }
-                catch (Exception e) { Log.Warn($"[PM] ChangingRole: {e}"); }
-            });
-        }
-
-        private void OnDied(DiedEventArgs ev)
-        {
-            _ = GetOrCreateStats(ev.Player);
-
-            if (ev.Attacker == null)
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player == null)
             {
                 return;
             }
 
-            if (ev.Player != ev.Attacker) { _ = PlayerDataManager.AddPoint(ev.Attacker, 2, AddPointReason.Kill); }
+            _ = Timing.CallDelayed(0.4f, () =>
+            {
+                try
+                {
+                    allItems ??= (ItemType[])Enum.GetValues(typeof(ItemType));
+                    foreach (ItemType itemType in allItems)
+                    {
+                        if (GetItemBase(itemType)?.Category != ItemCategory.Ammo) { continue; }
+                        player.Inventory.ServerSetAmmo(itemType, 200);
+                    }
+                }
+                catch (Exception e) { Logger.Warn($"[PM] ChangingRole: {e}"); }
+            });
+        }
 
-            _ = PlayerDataManager.AddDeath(ev.Player);
-            _ = PlayerDataManager.AddKills(ev.Attacker);
+        private void OnDied(PlayerDeathEventArgs ev)
+        {
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            Player attacker = ev.Attacker == null ? null : Player.Get(ev.Attacker.ReferenceHub);
+            if (player == null)
+            {
+                return;
+            }
 
-            bool isScpKill = ev.TargetOldRole.IsScp() && ev.TargetOldRole != RoleTypeId.Scp0492;
-            bool isAttackerScp0492 = ev.Attacker.Role.Type == RoleTypeId.Scp0492;
+            _ = GetOrCreateStats(player);
+
+            if (attacker == null)
+            {
+                return;
+            }
+
+            if (player != attacker) { _ = PlayerDataManager.AddPoint(attacker, 2, AddPointReason.Kill); }
+
+            _ = PlayerDataManager.AddDeath(player);
+            _ = PlayerDataManager.AddKills(attacker);
+
+            bool isScpKill = ev.OldRole.IsScp() && ev.OldRole != RoleTypeId.Scp0492;
+            bool isAttackerScp0492 = attacker.Role == RoleTypeId.Scp0492;
             if (isScpKill)
             {
-                _ = PlayerDataManager.AddPoint(ev.Attacker, 2, AddPointReason.KillScp);
+                _ = PlayerDataManager.AddPoint(attacker, 2, AddPointReason.KillScp);
             }
 
-            if (isAttackerScp0492 && ev.DamageHandler.Type != DamageType.Firearm)
+            bool isFirearmDamage = ev.DamageHandler is FirearmDamageHandler;
+            if (isAttackerScp0492 && !isFirearmDamage)
             {
-                _ = PlayerDataManager.AddPoint(ev.Attacker, 1, AddPointReason.KillScp0492);
+                _ = PlayerDataManager.AddPoint(attacker, 1, AddPointReason.KillScp0492);
             }
 
-            if (ev.Attacker.Role.Type == RoleTypeId.Scp106)
+            if (attacker.Role == RoleTypeId.Scp106)
             {
-                _ = PlayerDataManager.AddPoint(ev.Attacker, 1, AddPointReason.KillScp106);
+                _ = PlayerDataManager.AddPoint(attacker, 1, AddPointReason.KillScp106);
             }
 
-            if (ev.DamageHandler.Type == DamageType.PocketDimension)
+            if (ev.DamageHandler is UniversalDamageHandler universal
+                && universal.TranslationId == DeathTranslations.PocketDecay.Id)
             {
-                _ = PlayerDataManager.AddPoint(ev.Attacker, 1, AddPointReason.PocketDimensionKill);
+                _ = PlayerDataManager.AddPoint(attacker, 1, AddPointReason.PocketDimensionKill);
             }
 
-            if (ev.Attacker.Role.Type == RoleTypeId.Scp939)
+            if (attacker.Role == RoleTypeId.Scp939)
             {
-                _ = PlayerDataManager.AddPoint(ev.Attacker, 1, AddPointReason.KillScp939);
+                _ = PlayerDataManager.AddPoint(attacker, 1, AddPointReason.KillScp939);
             }
         }
 
-        private void OnEscaped(EscapedEventArgs ev)
+        private void OnEscaped(PlayerEscapedEventArgs ev)
         {
-            _ = PlayerDataManager.AddPoint(ev.Player, 2, AddPointReason.Escape);
-            _ = PlayerDataManager.AddEscape(ev.Player);
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player == null)
+            {
+                return;
+            }
+
+            _ = PlayerDataManager.AddPoint(player, 2, AddPointReason.Escape);
+            _ = PlayerDataManager.AddEscape(player);
         }
 
-        private async void OnLeft(LeftEventArgs ev)
+        private async void OnLeft(PlayerLeftEventArgs ev)
         {
             try
             {
-                var sql = SQL;
-                if (sql == null || ev.Player.IsNPC)
+                Player player = Player.Get(ev.Player.ReferenceHub);
+                MySQLConnect sql = SQL;
+                if (sql == null || player == null || player.IsDummy)
                 {
                     return;
                 }
 
-                var session = PlayerDataManager.GetServerTime(ev.Player);
-                var (uid, name, experience, expMultiplier, point, ip, last_time, total_duration, today_duration) = await sql.QueryUserAsync(ev.Player.UserId);
-                var total = (total_duration ?? TimeSpan.Zero) + session;
-                await sql.UpdateAsync(ev.Player.UserId, name: ev.Player.Nickname, today_duration: PlayerDataManager.GetTodayTime(ev.Player), total_duration: total);
-                await sql.UpdateAsync(ev.Player.UserId, point: (await GetOrCreateStats(ev.Player)).Points);
+                TimeSpan session = PlayerDataManager.GetServerTime(player);
+                (int uid, string name, int experience, double? expMultiplier, int point, string ip, DateTime? last_time, TimeSpan? total_duration, TimeSpan? today_duration) = await sql.QueryUserAsync(player.UserId);
+                TimeSpan total = (total_duration ?? TimeSpan.Zero) + session;
+                await sql.UpdateAsync(player.UserId, name: player.Nickname, today_duration: PlayerDataManager.GetTodayTime(player), total_duration: total);
+                await sql.UpdateAsync(player.UserId, point: (await GetOrCreateStats(player)).Points);
 
-                PlayerDataManager.StopServerTime(ev.Player);
-                _ = PlayerDataManager.TodayTimers.Remove(ev.Player);
-                _ = PlayerStateManager.HasRenamedPlayers.Remove(ev.Player);
-                _ = PlayerDataManager.TodayTimeCache.Remove(ev.Player);
-                ev.Player.RemoveLayer("PlayerManager");
+                PlayerDataManager.StopServerTime(player);
+                _ = PlayerDataManager.TodayTimers.Remove(player);
+                _ = PlayerStateManager.HasRenamedPlayers.Remove(player);
+                _ = PlayerDataManager.TodayTimeCache.Remove(player);
+                player.RemoveLayer("PlayerManager");
 
             }
-            catch (Exception ex) { Log.Error($"[PM] OnLeft: {ex}"); }
+            catch (Exception ex) { Logger.Error($"[PM] OnLeft: {ex}"); }
         }
 
         private async void OnRestarting()
         {
             try
             {
-                var sql = SQL;
+                MySQLConnect sql = SQL;
                 if (sql == null)
                 {
                     return;
                 }
 
-                foreach (var kv in PlayerDataManager.TodayTimers.ToArray())
+                foreach (KeyValuePair<Player, Stopwatch> kv in PlayerDataManager.TodayTimers.ToArray())
                 {
                     kv.Value.Stop();
-                    var session = PlayerDataManager.GetServerTime(kv.Key);
+                    TimeSpan session = PlayerDataManager.GetServerTime(kv.Key);
                     PlayerDataManager.StopServerTime(kv.Key);
-                    var (uid, name, experience, expMultiplier, point, ip, last_time, total_duration, today_duration) = await sql.QueryUserAsync(kv.Key.UserId);
+                    (int uid, string name, int experience, double? expMultiplier, int point, string ip, DateTime? last_time, TimeSpan? total_duration, TimeSpan? today_duration) = await sql.QueryUserAsync(kv.Key.UserId);
                     await sql.UpdateAsync(kv.Key.UserId, name: kv.Key.Nickname, today_duration: PlayerDataManager.GetTodayTime(kv.Key), total_duration: (total_duration ?? TimeSpan.Zero) + session);
                 }
-                foreach (var item in RoundStats)
+                foreach (KeyValuePair<Player, RoundStatistics> item in RoundStats)
                 {
                     await sql.UpdateAsync(item.Key.UserId, point: item.Value.Points);
 
@@ -334,7 +369,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 PlayerStateManager.HasRenamedPlayers.Clear();
                 PlayerDataManager.TodayTimers.Clear();
             }
-            catch (Exception ex) { Log.Error($"[PM] OnRestarting: {ex}"); }
+            catch (Exception ex) { Logger.Error($"[PM] OnRestarting: {ex}"); }
         }
 
         private void OnWaiting()
@@ -346,13 +381,28 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         private void OnGeneratorActivating(GeneratorActivatingEventArgs ev)
         {
-            if (ev.Generator.LastActivator != null)
+            Player activator = GetGeneratorLastActivator(ev.Generator);
+            if (activator != null)
             {
-                foreach (var p in Player.Enumerable.Where(x => x.Role.Team == ev.Generator.LastActivator.Role.Team))
+                foreach (Player p in Player.ReadyList.Where(x => x.RoleBase.Team == activator.RoleBase.Team))
                 {
                     _ = PlayerDataManager.AddPoint(p, 1, AddPointReason.GeneratorActivation);
                 }
             }
+        }
+
+        private static readonly FieldInfo GeneratorLastActivatorField =
+            typeof(Scp079Generator).GetField("_lastActivator", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static Player GetGeneratorLastActivator(LabApi.Features.Wrappers.Generator generator)
+        {
+            if (generator?.Base == null || GeneratorLastActivatorField == null)
+            {
+                return null;
+            }
+
+            object value = GeneratorLastActivatorField.GetValue(generator.Base);
+            return value is Footprinting.Footprint footprint && footprint.Hub != null ? Player.Get(footprint.Hub) : null;
         }
 
         private void OnRoundEnded(RoundEndedEventArgs ev)
@@ -371,14 +421,14 @@ namespace NS_site27_api.Modules.PlayerManagement
                     PlayerHUDManager.gruad = 0;
                     PlayerHUDManager.chaos = 0;
 
-                    foreach (var player in Player.Enumerable)
+                    foreach (Player player in Player.ReadyList)
                     {
                         if (player == null)
                         {
                             continue;
                         }
 
-                        switch (player.Role.Type)
+                        switch (player.Role)
                         {
                             case RoleTypeId.NtfCaptain:
                             case RoleTypeId.NtfSpecialist:
@@ -399,29 +449,29 @@ namespace NS_site27_api.Modules.PlayerManagement
                             continue;
                         }
 
-                        if (!player.IsNPC)
+                        if (!player.IsDummy)
                         {
                             PlayerStateManager.HandleBadgeSync(player, player.ReferenceHub);
                         }
 
-                        if (player.Role is SpectatorRole spectatorRole)
+                        if (player.RoleBase is SpectatorRole spectatorRole)
                         {
                             PlayerStateManager.HandleSpectatorTracking(player, spectatorRole);
                         }
-                        else if (player.Role is OverwatchRole overwatch)
+                        else if (player.RoleBase is OverwatchRole overwatch)
                         {
                             PlayerStateManager.HandleSpectatorTracking(player, overwatch);
                         }
 
                         try { PlayerStateManager.HandleScpStandHeal(player); }
-                        catch (Exception e) { Log.Error($"[scpheal] {player?.Nickname ?? "Unknown"}: {e.GetType().Name} - {e.Message}"); }
-                        if (!player.IsNPC)
+                        catch (Exception e) { Logger.Error($"[scpheal] {player?.Nickname ?? "Unknown"}: {e.GetType().Name} - {e.Message}"); }
+                        if (!player.IsDummy)
                         {
                             PlayerStateManager.HandlePlayerRenamer(player);
                         }
                     }
                 }
-                catch (Exception e) { Log.Error($"[PM] Refresh: {e}"); }
+                catch (Exception e) { Logger.Error($"[PM] Refresh: {e}"); }
 
                 yield return Timing.WaitForSeconds(0.3f);
             }

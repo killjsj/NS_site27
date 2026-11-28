@@ -1,10 +1,9 @@
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MessageModule;
 using System.Collections.Generic;
 using UnityEngine;
-
 namespace NS_site27_api.Modules.Voting
 {
     public class VotingConfig : ModuleConfigBase
@@ -48,7 +47,7 @@ namespace NS_site27_api.Modules.Voting
             VoteControl = new List<List<Player>> { new(), new() };
             IsVoting = true;
             CurrentVoteName = voteName;
-            foreach (var player in Player.Enumerable)
+            foreach (Player player in Player.ReadyList)
             {
                 player.AddHint("votestart", voteTime, VoteHint, Priority: PriorityLevel.High);
             }
@@ -61,7 +60,7 @@ namespace NS_site27_api.Modules.Voting
             int no = VoteControl[1].Count;
 
             double percentage = yes / (double)Mathf.Max(1, yes + no) * 100;
-            foreach (var player in Player.Enumerable)
+            foreach (Player player in Player.ReadyList)
             {
                 player.RemoveHint("votestart");
                 player.AddHint("voteend", 7f, x => new MsgUpdateResult() { Title = "vote", Content = $"投票:{voteName} 结果: 同意率:{percentage:F2}% 同意:{yes} 不同意:{no}" }, Priority: PriorityLevel.High);

@@ -1,5 +1,6 @@
-﻿using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Console;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MySQL;
 using System;
@@ -16,41 +17,41 @@ namespace NS_site27_api.Modules.BanSystem
         public override string ModuleName => "BanVeriferAndRAQuery";
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Player.PreAuthenticating -= OnPreVerifer;
-            LabApi.Events.Handlers.PlayerEvents.RequestedRaPlayerInfo -= PlayerEvents_RequestedRaPlayerInfo;
-
+            PlayerEvents.PreAuthenticating -= OnPreVerifer;
+            PlayerEvents.RequestedRaPlayerInfo -= PlayerEvents_RequestedRaPlayerInfo;
         }
 
         public override void OnEnable()
         {
-            LabApi.Events.Handlers.PlayerEvents.RequestedRaPlayerInfo += PlayerEvents_RequestedRaPlayerInfo;
-            Exiled.Events.Handlers.Player.PreAuthenticating += OnPreVerifer;
+            PlayerEvents.RequestedRaPlayerInfo += PlayerEvents_RequestedRaPlayerInfo;
+            PlayerEvents.PreAuthenticating += OnPreVerifer;
         }
 
-        private void PlayerEvents_RequestedRaPlayerInfo(LabApi.Events.Arguments.PlayerEvents.PlayerRequestedRaPlayerInfoEventArgs ev)
+        private void PlayerEvents_RequestedRaPlayerInfo(PlayerRequestedRaPlayerInfoEventArgs ev)
         {
         }
 
-        public async void OnPreVerifer(PreAuthenticatingEventArgs ev)
+        public async void OnPreVerifer(PlayerPreAuthenticatingEventArgs ev)
         {
             try
             {
                 if (GetSQL() != null)
                 {
-                    var re = await GetSQL().QueryBanAsync(ev.UserId);
+                    (string issuer_name, string issuer_userid, string name, string userid, string reason, DateTime start, DateTime end, string port)? re = await GetSQL().QueryBanAsync(ev.UserId);
 
                     if (re != null && re.HasValue)
                     {
-                        bool thisServer = re.Value.port == "0" || re.Value.port == Server.Port.ToString();
+                        bool thisServer = re.Value.port == "0"
+                            || re.Value.port == LabApi.Features.Wrappers.Server.Port.ToString();
 
                         if (re?.end > DateTime.UtcNow && thisServer)
                         {
-                            ev.RejectBanned(re?.reason, re.Value.end, true);
+                            ev.RejectBanned(re?.reason, re.Value.end.Ticks);
                         }
                     }
                 }
             }
-            catch (Exception ex) { Log.Error($"[BanVerifer] OnPreVerifer: {ex}"); }
+            catch (Exception ex) { Logger.Error($"[BanVerifer] OnPreVerifer: {ex}"); }
         }
         private static MySQLConnect GetSQL()
         {

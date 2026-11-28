@@ -1,7 +1,6 @@
-﻿using Exiled.API.Features;
+﻿using LabApi.Features.Wrappers;
 using PlayerRoles.FirstPersonControl;
 using UnityEngine;
-
 namespace NS_site27_api.Extensions
 {
     public static class cameraExt
@@ -28,7 +27,7 @@ namespace NS_site27_api.Extensions
 
         public static bool TryLookAt(this Player hub, Vector3 worldPoint)
         {
-            return TryLookDirection(hub, worldPoint - hub.CameraTransform.position);
+            return TryLookDirection(hub, worldPoint - hub.Camera.position);
         }
     }
 }

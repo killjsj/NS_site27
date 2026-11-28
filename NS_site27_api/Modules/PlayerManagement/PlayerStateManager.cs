@@ -1,19 +1,20 @@
-using Exiled.API.Extensions;
-using Exiled.API.Features.Roles;
-using Exiled.Events.EventArgs.Player;
 using Interactables.Interobjects.DoorUtils;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Extensions;
+using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.Admin;
 using NS_site27_api.Modules.Duel;
 using PlayerRoles.FirstPersonControl;
+using PlayerRoles.Spectating;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using UnityEngine;
-using Player = Exiled.API.Features.Player;
-using PlayerHandlers = Exiled.Events.Handlers.Player;
+
 
 namespace NS_site27_api.Modules.PlayerManagement
 {
@@ -30,30 +31,33 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         public static void Init()
         {
-            PlayerHandlers.InteractingDoor += OnInteractDoor;
-            PlayerHandlers.FailingEscapePocketDimension += OnFailPocket;
+            PlayerEvents.InteractingDoor += OnInteractDoor;
+            PlayerEvents.LeavingPocketDimension += OnFailPocket;
         }
 
         public static void Deinit()
         {
-            PlayerHandlers.InteractingDoor -= OnInteractDoor;
-            PlayerHandlers.FailingEscapePocketDimension -= OnFailPocket;
+            PlayerEvents.InteractingDoor -= OnInteractDoor;
+            PlayerEvents.LeavingPocketDimension -= OnFailPocket;
         }
 
         private static readonly Dictionary<Player, Player> _scp106Catchers = new();
 
-        private static void OnInteractDoor(InteractingDoorEventArgs ev)
+        private static void OnInteractDoor(PlayerInteractingDoorEventArgs ev)
         {
-            if (ev.Door.IsMoving || ev.Door.IsNonInteractable || ev.Door.IsLocked)
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            Door door = Door.Get(ev.Door.Base);
+            if (player == null || door == null
+                || !(door.ExactState is 0 || door.ExactState is 1) || door.IsLocked)
             {
                 return;
             }
 
-            foreach (var item in ev.Player.Items)
+            foreach (Item item in player.Items)
             {
                 if (item.Base is IDoorPermissionProvider dp)
                 {
-                    if (ev.Door.Base.CheckPermissions(dp, out var _))
+                    if (door.Base.CheckPermissions(dp, out PermissionUsed _))
                     {
                         ev.IsAllowed = true;
                     }
@@ -61,16 +65,22 @@ namespace NS_site27_api.Modules.PlayerManagement
             }
         }
 
-        private static void OnFailPocket(FailingEscapePocketDimensionEventArgs ev)
+        private static void OnFailPocket(PlayerLeavingPocketDimensionEventArgs ev)
         {
-            if (ev.Player != null && _scp106Catchers.TryGetValue(ev.Player, out _))
+            if (ev.IsSuccessful)
             {
-                _ = _scp106Catchers.Remove(ev.Player);
+                return;
+            }
+
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player != null && _scp106Catchers.TryGetValue(player, out _))
+            {
+                _ = _scp106Catchers.Remove(player);
             }
         }
         public static void HandleScpStandHeal(Player player)
         {
-            if (player.Role?.Base is not IFpcRole || !player.IsScp)
+            if (player.RoleBase is not IFpcRole || !player.IsSCP)
             {
                 return;
             }
@@ -81,7 +91,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 ScpStandHP[player] = (Stopwatch.StartNew(), 0.0, player.Position);
             }
 
-            var (stopwatch, lastHealTime, lastPos) = ScpStandHP[player];
+            (Stopwatch stopwatch, double lastHealTime, Vector3 lastPos) = ScpStandHP[player];
             double elapsed = stopwatch.Elapsed.TotalSeconds;
 
             if (Vector3.Distance(player.Position, lastPos) < 0.5f)
@@ -90,7 +100,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 {
                     if (elapsed - lastHealTime >= interval)
                     {
-                        player.Heal(player.Role.Type.IsScp() ? CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount : CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount / 2);
+                        player.Heal(player.Role.IsScp() ? CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount : CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount / 2);
                         ScpStandHP[player] = (stopwatch, elapsed, player.Position);
                     }
                 }
@@ -124,18 +134,18 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            var text = badgeData.badge;
+            string text = badgeData.badge;
             if (player.RemoteAdminAccess && AdminAssignModule.CachedGroups.ContainsKey(player))
             {
                 text += $"({AdminAssignModule.CachedGroups[player].BadgeText})";
             }
             if (hub.serverRoles.Network_myText == null)
             {
-                player.RankName = text;
+                player.ReferenceHub.serverRoles.Network_myText = text;
             }
             else if (!hub.serverRoles.Network_myText.Contains(text))
             {
-                player.RankName = text;
+                player.ReferenceHub.serverRoles.Network_myText = text;
             }
 
             if (badgeData.color != null && badgeData.color.Contains("rainbow"))
@@ -168,14 +178,14 @@ namespace NS_site27_api.Modules.PlayerManagement
 
             while (player != null)
             {
-                foreach (var color in colorsList)
+                foreach (string color in colorsList)
                 {
                     if (player == null)
                     {
                         break;
                     }
 
-                    player.RankColor = color;
+                    player.ReferenceHub.serverRoles.Network_myColor = color;
                     yield return Timing.WaitForSeconds(1.5f);
                 }
                 if (player == null)
@@ -188,23 +198,24 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         public static void HandleSpectatorTracking(Player player, SpectatorRole spectatorRole)
         {
-            if (player == null || !player.IsConnected)
+            if (player == null || !player.IsReady)
             {
                 return;
             }
+            Player.TryGet(spectatorRole.SyncedSpectatedNetId, out Player spectatedPlayer);
+            spectatedPlayer = spectatedPlayer != null && spectatedPlayer.IsReady ? spectatedPlayer : player;
+            var target = spectatedPlayer;
 
-            var target = spectatorRole?.SpectatedPlayer;
-
-            foreach (var kv in SpecList.Keys.ToList())
+            foreach (Player kv in SpecList.Keys.ToList())
             {
-                if (kv == null || !kv.IsConnected)
+                if (kv == null || !kv.IsReady)
                 {
                     _ = SpecList.Remove(kv);
                 }
             }
 
             var keysToUpdate = new HashSet<Player>();
-            foreach (var entry in SpecList.ToList())
+            foreach (KeyValuePair<Player, HashSet<Player>> entry in SpecList.ToList())
             {
                 if (entry.Value.Contains(player))
                 {
@@ -212,7 +223,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 }
             }
 
-            foreach (var key in keysToUpdate)
+            foreach (Player key in keysToUpdate)
             {
                 _ = SpecList[key].Remove(player);
                 if (SpecList[key].Count == 0)
@@ -221,7 +232,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 }
             }
 
-            if (target == null || !target.IsConnected)
+            if (target == null || !target.IsReady)
             {
                 return;
             }
@@ -245,14 +256,14 @@ namespace NS_site27_api.Modules.PlayerManagement
         public static void RemoveFromSpectatorLists(Player player)
         {
             var keysToUpdate = new List<Player>();
-            foreach (var entry in SpecList.ToList())
+            foreach (KeyValuePair<Player, HashSet<Player>> entry in SpecList.ToList())
             {
                 if (entry.Value.Contains(player))
                 {
                     keysToUpdate.Add(entry.Key);
                 }
             }
-            foreach (var key in keysToUpdate)
+            foreach (Player key in keysToUpdate)
             {
                 _ = SpecList[key].Remove(player);
                 if (SpecList[key].Count == 0)
@@ -269,10 +280,10 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            var pstr = await PhaseManager.GetPhaseProgressString(player);
+            string pstr = await PhaseManager.GetPhaseProgressString(player);
             if (!HasRenamedPlayers.Contains(player))
             {
-                player.DisplayNickname = $"{pstr}{player.Nickname}";
+                player.ReferenceHub.nicknameSync.DisplayName = $"{pstr}{player.Nickname}";
                 _ = HasRenamedPlayers.Add(player);
             }
         }

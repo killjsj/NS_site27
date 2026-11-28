@@ -1,5 +1,5 @@
 using CommandSystem;
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Modules.Voting;
 using System;
 
@@ -14,7 +14,7 @@ namespace NS_site27_api.Modules.Commands
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            var player = Player.Get(sender);
+            Player player = Player.Get(sender);
             if (player == null || !VotingModule.IsVoting)
             {
                 response = "No active vote.";
@@ -42,7 +42,7 @@ namespace NS_site27_api.Modules.Commands
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            var player = Player.Get(sender);
+            Player player = Player.Get(sender);
             if (player == null || !VotingModule.IsVoting)
             {
                 response = "No active vote.";

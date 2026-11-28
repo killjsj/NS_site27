@@ -1,5 +1,6 @@
 using CommandSystem;
 using HarmonyLib;
+using NS_site27_api.Modules.BanSystem;
 using RemoteAdmin;
 using System;
 
@@ -12,9 +13,9 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         [HarmonyPrefix]
         public static bool Prefix(ArraySegment<string> arguments, ICommandSender sender, ref string response, ref bool __result)
         {
-            if (CommandProcessor.RemoteAdminCommandHandler.TryGetCommand("sban", out var command))
+            if (CommandProcessor.RemoteAdminCommandHandler.TryGetCommand("sban", out ICommand command))
             {
-                var b = command as Modules.BanSystem.Site27BanCommand;
+                Site27BanCommand b = command as Modules.BanSystem.Site27BanCommand;
                 __result = b.Execute(arguments, sender, out response);
                 return false;
             }

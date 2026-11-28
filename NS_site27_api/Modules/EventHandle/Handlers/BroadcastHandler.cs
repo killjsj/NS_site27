@@ -1,4 +1,4 @@
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using MEC;
 using System;
 using System.Collections.Generic;
@@ -24,7 +24,7 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
 
         private static IEnumerator<float> Broadcaster()
         {
-            var module = ItemCleanerModule.Ins;
+            ItemCleanerModule module = ItemCleanerModule.Ins;
             if (module == null)
             {
                 yield break;
@@ -32,7 +32,7 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
 
             int counter = 0;
             int index = 0;
-            var cfg = module.Config;
+            EventHandleConfig cfg = module.Config;
 
             while (!_stop)
             {
@@ -46,11 +46,11 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
                     counter = 0;
                     if (cfg.BroadcastContext.Count > index)
                     {
-                        foreach (var player in Player.Enumerable)
+                        foreach (Player player in Player.ReadyList)
                         {
-                            player.Broadcast(new Exiled.API.Features.Broadcast(
+                            player.SendBroadcast(
                                 $"<size={cfg.BroadcastSize}><color={cfg.BroadcastColor}>{cfg.BroadcastContext[index]}</color></size>",
-                                (ushort)cfg.BroadcastShowTime));
+                                (ushort)cfg.BroadcastShowTime);
                         }
                     }
                     index = (index + 1) % Math.Max(1, cfg.BroadcastContext.Count);

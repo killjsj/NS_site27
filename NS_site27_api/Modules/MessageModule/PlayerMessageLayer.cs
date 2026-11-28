@@ -1,7 +1,9 @@
-﻿using CommandSystem;
+using CommandSystem;
+using DisplayKit;
 using DisplayKit.Elements;
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
 using System;
@@ -11,6 +13,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using Utils;
 using Utils.NonAllocLINQ;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Modules.MessageModule
 {
@@ -29,54 +32,54 @@ namespace NS_site27_api.Modules.MessageModule
 
         public override void OnEnable()
         {
-            Exiled.Events.Handlers.Player.Left += OnPlayerLeft;
-            Exiled.Events.Handlers.Player.Verified += OnPlayerJoined;
+            PlayerEvents.Left += OnPlayerLeft;
+            PlayerEvents.Joined += OnPlayerJoined;
             base.OnEnable();
             Instance = this;
         }
         public override void OnDisable()
         {
             base.OnDisable();
-            Exiled.Events.Handlers.Player.Left -= OnPlayerLeft;
-            Exiled.Events.Handlers.Player.Verified -= OnPlayerJoined;
+            PlayerEvents.Left -= OnPlayerLeft;
+            PlayerEvents.Joined -= OnPlayerJoined;
             Instance = null;
         }
 
-        private void OnPlayerLeft(LeftEventArgs ev)
+        private void OnPlayerLeft(PlayerLeftEventArgs ev)
         {
             try
             {
-                var player = ev.Player;
-                if (msgs.TryGetValue(player, out var msg))
+                Player player = Player.Get(ev.Player.ReferenceHub);
+                if (msgs.TryGetValue(player, out List<Msg> msg))
                 {
-                    foreach (var item in msg.ToArray())
+                    foreach (Msg item in msg.ToArray())
                     {
                         RemoveMsg(player, item, true);
                     }
                     msg.TrimExcess();
                     _ = msgs.Remove(player);
                 }
-                player.RemoveLayer(this);
+                ev.Player.RemoveLayer(this);
                 _ = msgQueues.Remove(player);
             }
             catch (Exception e)
             {
-                Log.Error($"When left {e}");
+                Logger.Error($"When left {e}");
             }
         }
-        private void OnPlayerJoined(VerifiedEventArgs ev)
+        private void OnPlayerJoined(PlayerJoinedEventArgs ev)
         {
             try
             {
-                var player = ev.Player;
-                player.AddLayer(this);
+                Player player = Player.Get(ev.Player.ReferenceHub);
+                ev.Player.AddLayer(this);
             }
             catch (Exception e)
             {
-                Log.Error($"When OnPlayerJoined {e}");
+                Logger.Error($"When OnPlayerJoined {e}");
             }
         }
-        public override void InitNodes(Player target, DisplayCanvas canvas)
+        public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
             DisplayElement Container = canvas.AddElement();
             Container.BaseElement.name = "Container";
@@ -192,7 +195,7 @@ namespace NS_site27_api.Modules.MessageModule
                 yield return Timing.WaitForSeconds(0.05f);
             }
             msg.MsgOutSide.Transform.Translate = new Translate(endX, 0, 0);
-            if (msgs.TryGetValue(player, out var Pmsgs))
+            if (msgs.TryGetValue(player, out List<Msg> Pmsgs))
             {
                 msg.MsgOutSide.Remove();
                 _ = Pmsgs.Remove(msg);
@@ -202,7 +205,7 @@ namespace NS_site27_api.Modules.MessageModule
         {
             if (CanAddMsg(player))
             {
-                if (!msgQueues.TryGetValue(player, out var pq))
+                if (!msgQueues.TryGetValue(player, out PriorityQueue<MsgArgs, int> pq))
                 {
                     pq = new PriorityQueue<MsgArgs, int>();
                     msgQueues.Add(player, pq);
@@ -223,15 +226,15 @@ namespace NS_site27_api.Modules.MessageModule
         }
         public void RemoveMsg(Player player, string id, bool noAnim = false)
         {
-            if (msgs.TryGetValue(player, out var msg))
+            if (msgs.TryGetValue(player, out List<Msg> msg))
             {
-                foreach (var item in msg.Where(x => x.id == id).ToArray())
+                foreach (Msg item in msg.Where(x => x.id == id).ToArray())
                 {
                     if (item.animCH.IsRunning)
                     {
                         _ = Timing.KillCoroutines(item.animCH);
                     }
-                    var o = msg[msg.IndexOf(item)];
+                    Msg o = msg[msg.IndexOf(item)];
                     if (o.Removing || item.Removing)
                     {
                         return;
@@ -260,13 +263,13 @@ namespace NS_site27_api.Modules.MessageModule
             }
 
             msg.Removing = true;
-            if (msgs.TryGetValue(player, out var Pmsgs))
+            if (msgs.TryGetValue(player, out List<Msg> Pmsgs))
             {
                 if (msg.animCH.IsRunning)
                 {
                     _ = Timing.KillCoroutines(msg.animCH);
                 }
-                var o = Pmsgs[Pmsgs.IndexOf(msg)];
+                Msg o = Pmsgs[Pmsgs.IndexOf(msg)];
                 o.Removing = true;
                 msg.Removing = true;
                 Pmsgs[Pmsgs.IndexOf(msg)] = o;
@@ -289,19 +292,19 @@ namespace NS_site27_api.Modules.MessageModule
                 id = args.id,
                 Updater = args.Updater
             };
-            if (msgs.TryGetValue(player, out var existing))
+            if (msgs.TryGetValue(player, out List<Msg> existing))
             {
-                var old = existing.FirstOrDefault(m => m.id == args.id);
+                Msg old = existing.FirstOrDefault(m => m.id == args.id);
                 if (old != null)
                 {
                     RemoveMsg(player, old);
                 }
             }
             m.MsgOutSide = CreateMsgNode(container);
-            var re = m.Updater?.Invoke(player);
-            foreach (var item in m.MsgOutSide.Children)
+            MsgUpdateResult re = m.Updater?.Invoke(player);
+            foreach (IDisplayElement item in m.MsgOutSide.Children)
             {
-                if (Enum.TryParse<PlayerMessageArea>(item.BaseElement.name, true, out var result))
+                if (Enum.TryParse<PlayerMessageArea>(item.BaseElement.name, true, out PlayerMessageArea result))
                 {
                     if (item is DisplayText t)
                     {
@@ -337,23 +340,24 @@ namespace NS_site27_api.Modules.MessageModule
         }
         public static Dictionary<Player, PriorityQueue<MsgArgs, int>> msgQueues = new();
 
-        public override void Update(Player player, DisplayCanvas canvas)
+        public override void Update(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
+            Player player = Player.Get(target.ReferenceHub);
             try
             {
-                foreach (var child in canvas.Children)
+                foreach (IDisplayElement child in canvas.Children)
                 {
                     if (child.BaseElement.name == "Container" && child is DisplayElement container)
                     {
-                        if (msgs.TryGetValue(player, out var msg))
+                        if (msgs.TryGetValue(player, out List<Msg> msg))
                         {
                             while (msg.Count >= 6)
                             {
                                 RemoveMsg(player, msg[0]);
                             }
-                            if (msgQueues.TryGetValue(player, out var re))
+                            if (msgQueues.TryGetValue(player, out PriorityQueue<MsgArgs, int> re))
                             {
-                                while (msg.Count < 6 && re.TryDequeue(out var arg, out _))
+                                while (msg.Count < 6 && re.TryDequeue(out MsgArgs arg, out _))
                                 {
                                     internalAddMsg(container, player, arg);
                                 }
@@ -361,11 +365,11 @@ namespace NS_site27_api.Modules.MessageModule
                             string res = "";
                             for (int i = msg.Count - 1; i >= 0; i--)
                             {
-                                var item = msg[i];
+                                Msg item = msg[i];
                                 res = "";
                                 try
                                 {
-                                    var msgUpdateResult = item.Updater?.Invoke(player);
+                                    MsgUpdateResult msgUpdateResult = item.Updater?.Invoke(player);
                                     res = $"[{item.startTime + item.lifetime - Time.time:F0}]" + msgUpdateResult.Content;
                                     if (item.MsgText != null)
                                     {
@@ -382,7 +386,7 @@ namespace NS_site27_api.Modules.MessageModule
                                             item.MsgTitle.Content = res;
                                         }
                                     }
-                                    var resC = msgUpdateResult.NoticeCircleColor;
+                                    Color resC = msgUpdateResult.NoticeCircleColor;
                                     if (item.MsgNoticeCircle != null)
                                     {
                                         if (resC != item.MsgNoticeCircle.Background.Color)
@@ -397,7 +401,7 @@ namespace NS_site27_api.Modules.MessageModule
                                 }
                                 catch (Exception e)
                                 {
-                                    Log.Error($"When updatingmsg:{player}'s {item.id     } {e}");
+                                    Logger.Error($"When updatingmsg:{player}'s {item.id} {e}");
                                 }
                             }
                         }
@@ -407,7 +411,7 @@ namespace NS_site27_api.Modules.MessageModule
             }
             catch (Exception e)
             {
-                Log.Error(e);
+                Logger.Error(e);
             }
         }
     }
@@ -502,9 +506,9 @@ namespace NS_site27_api.Modules.MessageModule
         {
             AddHint(player, id, time, x => new MsgUpdateResult { Content = str }, (int)Priority);
         }
-        public static void AddHint(this Player player, string id, float time, string str,string Title = "New Message!",Color? NoticeCircleColor = null, PriorityLevel Priority = 0)
+        public static void AddHint(this Player player, string id, float time, string str, string Title = "New Message!", Color? NoticeCircleColor = null, PriorityLevel Priority = 0)
         {
-            AddHint(player, id, time, x => new MsgUpdateResult { Content = str, NoticeCircleColor = NoticeCircleColor??Color.green,Title = Title}, (int)Priority);
+            AddHint(player, id, time, x => new MsgUpdateResult { Content = str, NoticeCircleColor = NoticeCircleColor ?? Color.green, Title = Title }, (int)Priority);
         }
 
         public static void AddHint(this Player player, string id, float time, Func<Player, string> getter, string Title = "New Message!", Color? NoticeCircleColor = null, PriorityLevel Priority = 0)
@@ -585,21 +589,21 @@ namespace NS_site27_api.Modules.MessageModule
         public string Description => "SPT playerid time message";
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            var player = Player.Get(sender);
+            Player player = Player.Get(sender);
             if (player == null) { response = "pass_player == null"; return false; }
             if (PlayerMessageLayer.Instance == null) { response = "PlayerMessageLayer.Instance == null"; return false; }
             if (arguments.Count < 3) { response = $"用法: {Description}"; return false; }
-            var list = RAUtils.ProcessPlayerIdOrNamesList(arguments, 0, out string[] na);
+            List<ReferenceHub> list = RAUtils.ProcessPlayerIdOrNamesList(arguments, 0, out string[] na);
             if (list == null || list.Count == 0) { response = "目标无效"; return false; }
             var time = float.Parse(na.First());
             string message = string.Join(" ", na.Skip(1).Take(na.Length - 1));
             var er = 0;
             var su = 0;
-            foreach (var target in list)
+            foreach (ReferenceHub target in list)
             {
                 try
                 {
-                    Player.Get(target).AddHint($"SendPrivateTip_{player.Id}_{target.PlayerId}_{Time.time:F1}", time, x =>
+                    Player.Get(target).AddHint($"SendPrivateTip_{player.PlayerId}_{target.PlayerId}_{Time.time:F1}", time, x =>
                     {
                         return new MsgUpdateResult() { Content = $"{player.Nickname}发送消息:{message}", NoticeCircleColor = Color.green, Title = "AdminMessage" };
                     }, PriorityLevel.Highest);
@@ -608,7 +612,7 @@ namespace NS_site27_api.Modules.MessageModule
                 catch (Exception e)
                 {
                     er++;
-                    Log.Error(e);
+                    Logger.Error(e);
                 }
             }
             response = $"已发送 成功:{su} 失败:{er}"; return true;

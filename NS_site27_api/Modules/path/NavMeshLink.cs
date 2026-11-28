@@ -155,7 +155,7 @@ namespace Unity.AI.Navigation
             get => m_IsOverridingCost ? m_CostModifier : -m_CostModifier;
             set
             {
-                var shouldOverride = value >= 0f;
+                bool shouldOverride = value >= 0f;
                 if (value.Equals(costModifier) && shouldOverride == m_IsOverridingCost)
                 {
                     return;
@@ -347,9 +347,9 @@ namespace Unity.AI.Navigation
 out Vector3 worldStartPosition,
 out Vector3 worldEndPosition)
         {
-            var startIsLocal = m_StartTransform == null;
-            var endIsLocal = m_EndTransform == null;
-            var toWorld = startIsLocal || endIsLocal ? LocalToWorldUnscaled() : Matrix4x4.identity;
+            bool startIsLocal = m_StartTransform == null;
+            bool endIsLocal = m_EndTransform == null;
+            Matrix4x4 toWorld = startIsLocal || endIsLocal ? LocalToWorldUnscaled() : Matrix4x4.identity;
 
             worldStartPosition = startIsLocal ? toWorld.MultiplyPoint3x4(m_StartPoint) : m_StartTransform.position;
             worldEndPosition = endIsLocal ? toWorld.MultiplyPoint3x4(m_EndPoint) : m_EndTransform.position;
@@ -359,9 +359,9 @@ out Vector3 worldEndPosition)
 out Vector3 localStartPosition,
 out Vector3 localEndPosition)
         {
-            var startIsLocal = m_StartTransform == null;
-            var endIsLocal = m_EndTransform == null;
-            var toLocal = startIsLocal && endIsLocal ? Matrix4x4.identity : LocalToWorldUnscaled().inverse;
+            bool startIsLocal = m_StartTransform == null;
+            bool endIsLocal = m_EndTransform == null;
+            Matrix4x4 toLocal = startIsLocal && endIsLocal ? Matrix4x4.identity : LocalToWorldUnscaled().inverse;
 
             localStartPosition = startIsLocal ? m_StartPoint : toLocal.MultiplyPoint3x4(m_StartTransform.position);
             localEndPosition = endIsLocal ? m_EndPoint : toLocal.MultiplyPoint3x4(m_EndTransform.position);
@@ -376,7 +376,7 @@ out Vector3 localEndPosition)
                 return;
             }
 #endif
-            GetLocalPositions(out var localStartPosition, out var localEndPosition);
+            GetLocalPositions(out Vector3 localStartPosition, out Vector3 localEndPosition);
             var link = new NavMeshLinkData
             {
                 startPosition = localStartPosition,
@@ -412,8 +412,8 @@ out Vector3 localEndPosition)
 
         internal bool HaveTransformsChanged()
         {
-            var startIsLocal = m_StartTransform == null;
-            var endIsLocal = m_EndTransform == null;
+            bool startIsLocal = m_StartTransform == null;
+            bool endIsLocal = m_EndTransform == null;
 
             if (startIsLocal && endIsLocal &&
                 m_StartTransformWasEmpty && m_EndTransformWasEmpty &&
@@ -422,15 +422,15 @@ out Vector3 localEndPosition)
                 return false;
             }
 
-            var toWorld = startIsLocal || endIsLocal ? LocalToWorldUnscaled() : Matrix4x4.identity;
+            Matrix4x4 toWorld = startIsLocal || endIsLocal ? LocalToWorldUnscaled() : Matrix4x4.identity;
 
-            var startWorldPos = startIsLocal ? toWorld.MultiplyPoint3x4(m_StartPoint) : m_StartTransform.position;
+            Vector3 startWorldPos = startIsLocal ? toWorld.MultiplyPoint3x4(m_StartPoint) : m_StartTransform.position;
             if (startWorldPos != m_LastStartWorldPosition)
             {
                 return true;
             }
 
-            var endWorldPos = endIsLocal ? toWorld.MultiplyPoint3x4(m_EndPoint) : m_EndTransform.position;
+            Vector3 endWorldPos = endIsLocal ? toWorld.MultiplyPoint3x4(m_EndPoint) : m_EndTransform.position;
             return endWorldPos != m_LastEndWorldPosition;
         }
 
@@ -446,7 +446,7 @@ out Vector3 localEndPosition)
 
         private static void UpdateTrackedInstances()
         {
-            foreach (var instance in s_Tracked)
+            foreach (NavMeshLink instance in s_Tracked)
             {
                 if (instance.HaveTransformsChanged())
                 {

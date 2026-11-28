@@ -1,5 +1,4 @@
-using Exiled.API.Features;
-using Exiled.API.Features.Core.UserSettings;
+using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.SettingManagement;
@@ -21,7 +20,7 @@ namespace NS_site27_api.Modules.Abilities
             OwnerId = ownerId;
         }
 
-        public virtual bool IsAvailable(Player player, Exiled.API.Features.Items.Item item)
+        public virtual bool IsAvailable(Player player, Item item)
         {
             return true;
         }
@@ -103,7 +102,7 @@ namespace NS_site27_api.Modules.Abilities
 
     public abstract class ItemKeyAbility : ItemCoolDownAbility, IRegisiterNeeded<ItemAbilityBase>
     {
-        public SettingBase setting = null;
+        public SettingManagement.SettingBase setting = null;
         public Player player;
         public abstract KeyCode KeyCode { get; }
         public static Dictionary<Player, List<ItemKeyAbility>> activeAbilities = new();
@@ -129,9 +128,9 @@ namespace NS_site27_api.Modules.Abilities
                 keyId, Name, KeyCode, Des,
                 (pressedPlayer, isPressed) =>
                 {
-                    if (activeAbilities.TryGetValue(pressedPlayer, out var abilities))
+                    if (activeAbilities.TryGetValue(pressedPlayer, out List<ItemKeyAbility> abilities))
                     {
-                        foreach (var a in abilities.Where(x => x.KeyCode == KeyCode).ToList())
+                        foreach (ItemKeyAbility a in abilities.Where(x => x.KeyCode == KeyCode).ToList())
                         {
                             a.OnTriggerInternal(pressedPlayer);
                         }
@@ -178,7 +177,7 @@ namespace NS_site27_api.Modules.Abilities
         public virtual void Uninit(Player player)
         {
             SettingManager.Instance?.UnregisterForPlayer(player, setting);
-            if (activeAbilities.TryGetValue(player, out var list))
+            if (activeAbilities.TryGetValue(player, out List<ItemKeyAbility> list))
             {
                 _ = list.Remove(this);
             }

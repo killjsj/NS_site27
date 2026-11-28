@@ -1,12 +1,11 @@
-using Exiled.API.Features.Core.UserSettings;
+
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Player = Exiled.API.Features.Player;
-using PlayerHandlers = Exiled.Events.Handlers.Player;
-
 namespace NS_site27_api.Modules.SettingManagement
 {
     public class SettingManager : ModuleBase<SettingManagerConfig>
@@ -19,18 +18,19 @@ namespace NS_site27_api.Modules.SettingManagement
 
         public override void OnEnable()
         {
-            PlayerHandlers.Left += OnPlayerLeft;
+            LabApi.Events.Handlers.PlayerEvents.Left += OnPlayerLeft;
             Instance = this;
         }
 
         public override void OnDisable()
         {
-            MenuCache.Clear(); PlayerHandlers.Left -= OnPlayerLeft;
+            MenuCache.Clear();
+            LabApi.Events.Handlers.PlayerEvents.Left -= OnPlayerLeft;
 
             PlayerMenuCache.Clear();
             Instance = null;
         }
-        private void OnPlayerLeft(Exiled.Events.EventArgs.Player.LeftEventArgs ev)
+        private void OnPlayerLeft(PlayerLeftEventArgs ev)
         {
             _ = PlayerMenuCache.Remove(ev.Player);
         }
@@ -47,13 +47,13 @@ namespace NS_site27_api.Modules.SettingManagement
                 return Enumerable.Empty<SettingBase>();
             }
 
-            if (!PlayerMenuCache.TryGetValue(player, out var playerMenu))
+            if (!PlayerMenuCache.TryGetValue(player, out List<SettingBase> playerMenu))
             {
                 playerMenu = new List<SettingBase>();
                 PlayerMenuCache[player] = playerMenu;
             }
 
-            var result = SettingBase.Register(
+            List<SettingBase> result = SettingBase.Register(
                 player,
                 settings.Where(x => bypassCheck || !playerMenu.Any(y => y.Id == x.Id))
             ).ToList();
@@ -74,12 +74,12 @@ namespace NS_site27_api.Modules.SettingManagement
                 return Enumerable.Empty<SettingBase>();
             }
 
-            if (!PlayerMenuCache.TryGetValue(player, out var playerMenu) || playerMenu.Count == 0)
+            if (!PlayerMenuCache.TryGetValue(player, out List<SettingBase> playerMenu) || playerMenu.Count == 0)
             {
                 return Enumerable.Empty<SettingBase>();
             }
 
-            var result = SettingBase.Unregister(
+            List<SettingBase> result = SettingBase.Unregister(
                 player,
                 settings.Where(x => bypassCheck || playerMenu.Any(y => y.Id == x.Id))
             ).ToList();
@@ -94,7 +94,7 @@ namespace NS_site27_api.Modules.SettingManagement
             string desc,
             Action<Player, bool> onPressed)
         {
-            var existing = MenuCache.FirstOrDefault(x => x.Id == keyId);
+            SettingBase existing = MenuCache.FirstOrDefault(x => x.Id == keyId);
             if (existing != null)
             {
                 return existing;
@@ -102,7 +102,7 @@ namespace NS_site27_api.Modules.SettingManagement
 
             try
             {
-                var setting = new KeybindSetting(
+                KeybindSetting setting = new(
                     keyId,
                     name,
                     key,

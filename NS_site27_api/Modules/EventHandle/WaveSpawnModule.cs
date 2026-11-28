@@ -1,10 +1,10 @@
 using Exiled.API.Features;
-using Exiled.Events.EventArgs.Server;
+using LabApi.Events.Arguments.ServerEvents;
 using MEC;
 using NS_site27_api.Core;
 using PlayerRoles;
 using Respawning.Waves;
-using ServerHandlers = Exiled.Events.Handlers.Server;
+using ServerHandlers = LabApi.Events.Handlers.ServerEvents;
 
 namespace NS_site27_api.Modules.EventHandle
 {
@@ -28,15 +28,15 @@ namespace NS_site27_api.Modules.EventHandle
             if (!_config.IsEnabled) return;
 
             if (_config.OverrideMiniWave)
-                ServerHandlers.RespawningTeam += OnRespawningTeam;
+                ServerHandlers.WaveRespawning += OnRespawningTeam;
         }
 
         public override void OnDisable()
         {
-            ServerHandlers.RespawningTeam -= OnRespawningTeam;
+            ServerHandlers.WaveRespawning -= OnRespawningTeam;
         }
 
-        private void OnRespawningTeam(RespawningTeamEventArgs ev)
+        private void OnRespawningTeam(WaveRespawningEventArgs ev)
         {
             //BUG: Mini-wave force spawn may cause unexpected wave composition
             if (!ev.Wave.IsMiniWave) return;

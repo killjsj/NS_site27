@@ -1,6 +1,7 @@
-﻿using DisplayKit.Elements;
+using DisplayKit;
+using DisplayKit.Elements;
 using DisplayKit.Enums;
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core.UI.DisplayKit;
 using PlayerRoles;
 using System;
@@ -8,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Modules.Chat
 {
@@ -15,7 +17,7 @@ namespace NS_site27_api.Modules.Chat
     {
         public override string Id { get; set; } = "ChatLayer";
 
-        public override void InitNodes(Player target, DisplayCanvas canvas)
+        public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
             DisplayElement VisualElement = canvas.AddElement();
             VisualElement.BaseElement.name = "VisualElement";
@@ -42,22 +44,23 @@ namespace NS_site27_api.Modules.Chat
 
         }
 
-        public override void Update(Player player, DisplayCanvas canvas)
+        public override void Update(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
+            Player player = Player.Get(target.ReferenceHub);
             try
             {
-                foreach (var item in canvas.Children)
+                foreach (IDisplayElement item in canvas.Children)
                 {
                     if (item.BaseElement.name == "ChatText" && item is DisplayText t)
                     {
-                        var res = "";
-                        var _cfg = ChatManager._cfg;
-                        if (_cfg == null || player == null || !player.IsConnected)
+                        string res = "";
+                        ChatConfig _cfg = ChatManager._cfg;
+                        if (_cfg == null || player == null || !player.IsReady)
                         {
                         }
                         else
                         {
-                            Team team = player.Role.Team;
+                            Team team = player.RoleBase.Team;
                             switch (team)
                             {
                                 case Team.Scientists:
@@ -116,12 +119,12 @@ namespace NS_site27_api.Modules.Chat
             }
             catch (Exception e)
             {
-                Log.Error(e);
+                Logger.Error(e);
             }
         }
         private static string GetChannelDisplay(List<ChatMessage> list, int maxLines, ChatMode mode)
         {
-            var outTime = 3f;
+            float outTime = 3f;
             switch (mode)
             {
                 case ChatMode.Global:
@@ -150,8 +153,8 @@ namespace NS_site27_api.Modules.Chat
                 return string.Empty;
             }
 
-            var str = "";
-            foreach (var item in list)
+            string str = "";
+            foreach (ChatMessage item in list)
             {
                 string displayText = "";
                 switch (mode)
@@ -160,12 +163,12 @@ namespace NS_site27_api.Modules.Chat
                         displayText = $"{(item.player == null ? "" : $"{item.player.Nickname}")}: {item.InputText}";
                         break;
                     case ChatMode.Team:
-                        Team team = item.player.Role.Team;
+                        Team team = item.player.RoleBase.Team;
                         string color = ChatManager.GetTeamColor(team);
                         displayText = $"<color={color}>{(item.player == null ? "" : $"{item.player.Nickname}")}: {item.InputText}</color>";
                         break;
                     case ChatMode.Admin:
-                        string teamName = item.player.Role.Team switch
+                        string teamName = item.player.RoleBase.Team switch
                         {
                             Team.FoundationForces => "基金会",
                             Team.ChaosInsurgency => "混沌",
@@ -189,7 +192,7 @@ namespace NS_site27_api.Modules.Chat
                     ChatManager.FirstProcesses.Add(item);
                 }
             }
-            foreach (var item in ChatManager.FirstProcesses)
+            foreach (ChatMessage item in ChatManager.FirstProcesses)
             {
                 _ = list.Remove(item);
                 var i = new ChatMessage() { StartTime = item.StartTime, InputText = item.InputText, player = item.player, isFirstProcess = false };
@@ -209,20 +212,20 @@ namespace NS_site27_api.Modules.Chat
                 {
                     case ChatMode.Global:
                         displayText = $"{(item.player == null ? "" : $"{item.player.Nickname}")}: {item.InputText}";
-                        foreach (var item1 in Player.Enumerable)
+                        foreach (Player item1 in Player.ReadyList)
                         {
                             item1.SendConsoleMessage($"[公共聊天]{displayText}", "white");
                         }
                         break;
                     case ChatMode.Team:
-                        Team team = item.player.Role.Team;
+                        Team team = item.player.RoleBase.Team;
                         string color = ChatManager.GetTeamColor(team);
                         displayText = $"<color={color}>{(item.player == null ? "" : $"{item.player.Nickname}")}: {item.InputText}</color>";
 
-                        foreach (var item1 in Player.Enumerable.Where(x =>
+                        foreach (Player item1 in Player.ReadyList.Where(x =>
                         {
-                            var Tteam = x.Role.Team;
-                            var pass = Tteam == team;
+                            Team Tteam = x.RoleBase.Team;
+                            bool pass = Tteam == team;
                             if (!pass)
                             {
                                 switch (Tteam)
@@ -250,7 +253,7 @@ namespace NS_site27_api.Modules.Chat
                         }
                         break;
                     case ChatMode.Admin:
-                        string teamName = item.player.Role.Team switch
+                        string teamName = item.player.RoleBase.Team switch
                         {
                             Team.FoundationForces => "基金会",
                             Team.ChaosInsurgency => "混沌",
@@ -261,7 +264,7 @@ namespace NS_site27_api.Modules.Chat
                             _ => "死人"
                         };
                         displayText = $"<color=red>{(item.player == null ? "" : $"{item.player.Nickname}({teamName})")}: {item.InputText}</color>";
-                        foreach (var item1 in Player.Enumerable.Where(x => x.RemoteAdminAccess && x != item.player))
+                        foreach (Player item1 in Player.ReadyList.Where(x => x.RemoteAdminAccess && x != item.player))
                         {
                             item1.SendConsoleMessage($"[反馈]{displayText}", "red");
                         }
@@ -269,7 +272,7 @@ namespace NS_site27_api.Modules.Chat
                         break;
                     case ChatMode.ServerBroadcast:
                         displayText = $"<color=red>服务器广播: {(item.player == null ? "" : $"[{item.player.Nickname}]:")} {item.InputText}</color>";
-                        foreach (var item1 in Player.Enumerable)
+                        foreach (Player item1 in Player.ReadyList)
                         {
                             item1.SendConsoleMessage($"[服务器广播] {displayText}", "red");
                         }

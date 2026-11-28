@@ -123,7 +123,7 @@ namespace UnityEngine.AI
 
         public NavMeshBuildSettings GetBuildSettings()
         {
-            var buildSettings = new NavMeshBuildSettings()
+            NavMeshBuildSettings buildSettings = new()
             {
                 agentTypeID = 0,
                 agentClimb = 0.2f,
@@ -153,15 +153,15 @@ namespace UnityEngine.AI
 
         public void BuildNavMesh()
         {
-            var sources = CollectSources();
+            List<NavMeshBuildSource> sources = CollectSources();
 
-            var sourcesBounds = new Bounds(m_Center, Abs(m_Size));
+            Bounds sourcesBounds = new(m_Center, Abs(m_Size));
             if (collectObjects is CollectObjects.All or CollectObjects.Children)
             {
                 sourcesBounds = CalculateWorldBounds(sources);
             }
 
-            var data = NavMeshBuilder.BuildNavMeshData(GetBuildSettings(),
+            NavMeshData data = NavMeshBuilder.BuildNavMeshData(GetBuildSettings(),
                     sources, sourcesBounds, transform.position, transform.rotation);
 
             if (data != null)
@@ -178,9 +178,9 @@ namespace UnityEngine.AI
 
         public AsyncOperation UpdateNavMesh(NavMeshData data)
         {
-            var sources = CollectSources();
+            List<NavMeshBuildSource> sources = CollectSources();
 
-            var sourcesBounds = new Bounds(m_Center, Abs(m_Size));
+            Bounds sourcesBounds = new(m_Center, Abs(m_Size));
             if (collectObjects is CollectObjects.All or CollectObjects.Children)
             {
                 sourcesBounds = CalculateWorldBounds(sources);
@@ -246,7 +246,7 @@ namespace UnityEngine.AI
                 modifiers = NavMeshModifierVolume.activeModifiers;
             }
 
-            foreach (var m in modifiers)
+            foreach (NavMeshModifierVolume m in modifiers)
             {
                 if ((m_LayerMask & (1 << m.gameObject.layer)) == 0)
                 {
@@ -261,11 +261,11 @@ namespace UnityEngine.AI
                 if (!myStage.Contains(m.gameObject))
                     continue;
 #endif
-                var mcenter = m.transform.TransformPoint(m.center);
-                var scale = m.transform.lossyScale;
-                var msize = new Vector3(m.size.x * Mathf.Abs(scale.x), m.size.y * Mathf.Abs(scale.y), m.size.z * Mathf.Abs(scale.z));
+                Vector3 mcenter = m.transform.TransformPoint(m.center);
+                Vector3 scale = m.transform.lossyScale;
+                Vector3 msize = new(m.size.x * Mathf.Abs(scale.x), m.size.y * Mathf.Abs(scale.y), m.size.z * Mathf.Abs(scale.z));
 
-                var src = new NavMeshBuildSource
+                NavMeshBuildSource src = new()
                 {
                     shape = NavMeshBuildSourceShape.ModifierBox,
                     transform = Matrix4x4.TRS(mcenter, m.transform.rotation, Vector3.one),
@@ -278,8 +278,8 @@ namespace UnityEngine.AI
 
         private List<NavMeshBuildSource> CollectSources()
         {
-            var sources = new List<NavMeshBuildSource>();
-            var markups = new List<NavMeshBuildMarkup>();
+            List<NavMeshBuildSource> sources = new();
+            List<NavMeshBuildMarkup> markups = new();
 
             List<NavMeshModifier> modifiers;
             if (collectObjects == CollectObjects.Children)
@@ -292,7 +292,7 @@ namespace UnityEngine.AI
                 modifiers = NavMeshModifier.activeModifiers;
             }
 
-            foreach (var m in modifiers)
+            foreach (NavMeshModifier m in modifiers)
             {
                 if ((m_LayerMask & (1 << m.gameObject.layer)) == 0)
                 {
@@ -304,7 +304,7 @@ namespace UnityEngine.AI
                     continue;
                 }
 
-                var markup = new NavMeshBuildMarkup
+                NavMeshBuildMarkup markup = new()
                 {
                     root = m.transform,
                     overrideArea = m.overrideArea,
@@ -350,7 +350,7 @@ namespace UnityEngine.AI
                 else if (collectObjects == CollectObjects.Volume)
                 {
                     Matrix4x4 localToWorld = Matrix4x4.TRS(transform.position, transform.rotation, Vector3.one);
-                    var worldBounds = GetWorldBounds(localToWorld, new Bounds(m_Center, m_Size));
+                    Bounds worldBounds = GetWorldBounds(localToWorld, new Bounds(m_Center, m_Size));
                     NavMeshBuilder.CollectSources(worldBounds, m_LayerMask, useGeometry, defaultArea, markups, sources);
                 }
             }
@@ -377,11 +377,11 @@ namespace UnityEngine.AI
 
         private static Bounds GetWorldBounds(Matrix4x4 mat, Bounds bounds)
         {
-            var absAxisX = Abs(mat.MultiplyVector(Vector3.right));
-            var absAxisY = Abs(mat.MultiplyVector(Vector3.up));
-            var absAxisZ = Abs(mat.MultiplyVector(Vector3.forward));
-            var worldPosition = mat.MultiplyPoint(bounds.center);
-            var worldSize = (absAxisX * bounds.size.x) + (absAxisY * bounds.size.y) + (absAxisZ * bounds.size.z);
+            Vector3 absAxisX = Abs(mat.MultiplyVector(Vector3.right));
+            Vector3 absAxisY = Abs(mat.MultiplyVector(Vector3.up));
+            Vector3 absAxisZ = Abs(mat.MultiplyVector(Vector3.forward));
+            Vector3 worldPosition = mat.MultiplyPoint(bounds.center);
+            Vector3 worldSize = (absAxisX * bounds.size.x) + (absAxisY * bounds.size.y) + (absAxisZ * bounds.size.z);
             return new Bounds(worldPosition, worldSize);
         }
 
@@ -390,8 +390,8 @@ namespace UnityEngine.AI
             Matrix4x4 worldToLocal = Matrix4x4.TRS(transform.position, transform.rotation, Vector3.one);
             worldToLocal = worldToLocal.inverse;
 
-            var result = new Bounds();
-            foreach (var src in sources)
+            Bounds result = new();
+            foreach (NavMeshBuildSource src in sources)
             {
                 if (Blacklist.Contains(src.sourceObject))
                 {
@@ -402,7 +402,7 @@ namespace UnityEngine.AI
                 {
                     case NavMeshBuildSourceShape.Mesh:
                         {
-                            var m = src.sourceObject as Mesh;
+                            Mesh m = src.sourceObject as Mesh;
                             result.Encapsulate(GetWorldBounds(worldToLocal * src.transform, m.bounds));
                             break;
                         }

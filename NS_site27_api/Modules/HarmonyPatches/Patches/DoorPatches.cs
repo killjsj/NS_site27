@@ -1,6 +1,8 @@
 using HarmonyLib;
 using Interactables.Interobjects;
 using Interactables.Interobjects.DoorUtils;
+using InventorySystem.Items;
+using LabApi.Features.Wrappers;
 using System;
 using System.Reflection;
 
@@ -28,13 +30,13 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
                 return;
             }
 
-            var player = Exiled.API.Features.Player.Get(hub);
+            var player = Player.Get(hub);
             if (player == null)
             {
                 return;
             }
 
-            foreach (var item in hub.inventory.UserInventory.Items.Values)
+            foreach (ItemBase item in hub.inventory.UserInventory.Items.Values)
             {
                 if (item is IDoorPermissionProvider dp)
                 {

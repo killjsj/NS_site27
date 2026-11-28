@@ -92,7 +92,7 @@ namespace DisplayKit
 
         public static bool TryGet<T>(string key, out T value)
         {
-            if (_cache.TryGetValue(key, out var o) && o is T t)
+            if (_cache.TryGetValue(key, out object o) && o is T t)
             {
                 value = t;
                 return true;
@@ -241,10 +241,10 @@ namespace DisplayKit.Elements
 
         public DisplayElement AddElement()
         {
-            var key = $"DisplayCanvas.AddElement.{GetHashCode()}.{Guid.NewGuid()}";
+            string key = $"DisplayCanvas.AddElement.{GetHashCode()}.{Guid.NewGuid()}";
             return ExternObjectCache.GetOrAdd(key, () =>
             {
-                var el = new DisplayElement
+                DisplayElement el = new()
                 {
                     Parent = this,
                     Root = this,
@@ -257,10 +257,10 @@ namespace DisplayKit.Elements
 
         public DisplayText AddText(string text = "")
         {
-            var key = $"DisplayCanvas.AddText.{GetHashCode()}.{Guid.NewGuid()}.{text}";
+            string key = $"DisplayCanvas.AddText.{GetHashCode()}.{Guid.NewGuid()}.{text}";
             return ExternObjectCache.GetOrAdd(key, () =>
             {
-                var t = new DisplayText
+                DisplayText t = new()
                 {
                     Parent = this,
                     Root = this,
@@ -393,10 +393,10 @@ namespace DisplayKit.Elements
 
         public DisplayElement AddElement()
         {
-            var key = $"DisplayElement.AddElement.{GetHashCode()}.{Guid.NewGuid()}";
+            string key = $"DisplayElement.AddElement.{GetHashCode()}.{Guid.NewGuid()}";
             return ExternObjectCache.GetOrAdd(key, () =>
             {
-                var el = new DisplayElement
+                DisplayElement el = new()
                 {
                     Parent = this,
                     Root = Root,
@@ -409,10 +409,10 @@ namespace DisplayKit.Elements
 
         public DisplayText AddText(string text = "")
         {
-            var key = $"DisplayElement.AddText.{GetHashCode()}.{Guid.NewGuid()}.{text}";
+            string key = $"DisplayElement.AddText.{GetHashCode()}.{Guid.NewGuid()}.{text}";
             return ExternObjectCache.GetOrAdd(key, () =>
             {
-                var t = new DisplayText
+                DisplayText t = new()
                 {
                     Parent = this,
                     Root = Root,
@@ -479,10 +479,10 @@ namespace DisplayKit.Elements
 
         public DisplayElement AddElement()
         {
-            var key = $"DisplayText.AddElement.{GetHashCode()}.{Guid.NewGuid()}";
+            string key = $"DisplayText.AddElement.{GetHashCode()}.{Guid.NewGuid()}";
             return ExternObjectCache.GetOrAdd(key, () =>
             {
-                var el = new DisplayElement
+                DisplayElement el = new()
                 {
                     Parent = this,
                     Root = Root,
@@ -495,10 +495,10 @@ namespace DisplayKit.Elements
 
         public DisplayText AddText(string text = "")
         {
-            var key = $"DisplayText.AddText.{GetHashCode()}.{Guid.NewGuid()}.{text}";
+            string key = $"DisplayText.AddText.{GetHashCode()}.{Guid.NewGuid()}.{text}";
             return ExternObjectCache.GetOrAdd(key, () =>
             {
-                var t = new DisplayText
+                DisplayText t = new()
                 {
                     Parent = this,
                     Root = Root,
@@ -559,7 +559,7 @@ namespace DisplayKit
 
         public static Dictionary<string, string> Parse(string cssStyle)
         {
-            var key = $"StyleParser.Parse.{cssStyle}";
+            string key = $"StyleParser.Parse.{cssStyle}";
             return ExternObjectCache.GetOrAdd(key, () => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
         }
     }
@@ -573,9 +573,9 @@ namespace DisplayKit
                 return;
             }
 
-            var concatenated = string.Join(";", System.Linq.Enumerable.Select(styles, kv => $"{kv.Key}:{kv.Value}"));
-            var key = $"StyleCodeGen.WriteAssignments.{varName}.{concatenated}";
-            var cached = ExternObjectCache.GetOrAdd(key, () => concatenated);
+            string concatenated = string.Join(";", System.Linq.Enumerable.Select(styles, kv => $"{kv.Key}:{kv.Value}"));
+            string key = $"StyleCodeGen.WriteAssignments.{varName}.{concatenated}";
+            string cached = ExternObjectCache.GetOrAdd(key, () => concatenated);
             _ = sb.Append(cached);
         }
     }
@@ -590,13 +590,13 @@ namespace DisplayKit
 
         public static Dictionary<string, string> ToDictionary(UIElements.IStyle s)
         {
-            var key = $"StyleIStyleConverter.ToDictionary.IStyle.{s?.GetHashCode().ToString() ?? "null"}";
+            string key = $"StyleIStyleConverter.ToDictionary.IStyle.{s?.GetHashCode().ToString() ?? "null"}";
             return ExternObjectCache.GetOrAdd(key, () => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
         }
 
         public static Dictionary<string, string> ToDictionary(UIElements.IResolvedStyle rs)
         {
-            var key = $"StyleIStyleConverter.ToDictionary.IResolvedStyle.{rs?.GetHashCode().ToString() ?? "null"}";
+            string key = $"StyleIStyleConverter.ToDictionary.IResolvedStyle.{rs?.GetHashCode().ToString() ?? "null"}";
             return ExternObjectCache.GetOrAdd(key, () => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
         }
     }

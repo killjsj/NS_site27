@@ -1,4 +1,4 @@
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Modules.MySQL;
 using System;
 using System.Threading.Tasks;
@@ -27,18 +27,15 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return 0;
             }
 
-            var (_, _, _, _, _, _, _, total_duration, _) = await SQL?.QueryUserAsync(player.UserId);
+            (int _, string _, int _, double? _, int _, string _, DateTime? _, TimeSpan? total_duration, TimeSpan? _) = await SQL?.QueryUserAsync(player.UserId);
             return (total_duration ?? TimeSpan.Zero).TotalHours;
         }
 
         public static GamePhase HoursToPhase(double hours)
         {
-            if (hours < 5)
-            {
-                return GamePhase.FreshStart;
-            }
-
-            return hours < 10
+            return hours < 5
+                ? GamePhase.FreshStart
+                : hours < 10
                 ? GamePhase.FirstGlimpse
                 : hours < 15
                 ? GamePhase.MinorAchievement
@@ -74,7 +71,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         public static async Task<string> GetPhaseProgressString(Player player)
         {
             double hours = await GetHours(player);
-            var phase = await GetPhase(player);
+            GamePhase phase = await GetPhase(player);
             return GetPhaseProgressString(player, phase, hours);
         }
 

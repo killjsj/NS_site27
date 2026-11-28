@@ -1,5 +1,6 @@
-using Exiled.API.Enums;
-using Exiled.API.Features;
+
+using LabApi.Features.Wrappers;
+using MapGeneration;
 using PlayerRoles;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,15 +9,14 @@ namespace NS_site27_api.Extensions
 {
     public static class GameExtensions
     {
-        public static string ZoneToString(this ZoneType zone)
+        public static string ZoneToString(this FacilityZone zone)
         {
             return zone switch
             {
-                ZoneType.LightContainment => "轻收容",
-                ZoneType.HeavyContainment => "重收容",
-                ZoneType.Entrance => "办公",
-                ZoneType.Surface => "地表",
-                ZoneType.Pocket => "口袋空间",
+                FacilityZone.LightContainment => "轻收容",
+                FacilityZone.HeavyContainment => "重收容",
+                FacilityZone.Entrance => "办公",
+                FacilityZone.Surface => "地表",
                 _ => "未知",
             };
         }
@@ -31,9 +31,8 @@ namespace NS_site27_api.Extensions
             string zone = room.Zone != null ? room.Zone.ZoneToString() + " " : "";
             string name = zone;
 
-            name += room.Type switch
+            name += room.Name switch
             {
-                RoomType.HczIntersectionJunk => "管道房",
                 _ => room.Name,
             };
             return name.Replace("(Clone)", "");
@@ -41,7 +40,7 @@ namespace NS_site27_api.Extensions
 
         public static List<Player> GetServerPlayers()
         {
-            return Player.Enumerable.ToList();
+            return Player.ReadyList.ToList();
         }
         public static Dictionary<RoleTypeId, string> RoleTrans = new() {
                 {RoleTypeId.Scp049, "Scp049" },
@@ -73,7 +72,7 @@ namespace NS_site27_api.Extensions
             };
         public static string RoleToString(this RoleTypeId role)
         {
-            return RoleTrans.TryGetValue(role, out var name) ? name : role.ToString();
+            return RoleTrans.TryGetValue(role, out string name) ? name : role.ToString();
         }
     }
 }

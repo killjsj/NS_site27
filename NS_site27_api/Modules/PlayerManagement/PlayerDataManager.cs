@@ -1,4 +1,4 @@
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Modules.MySQL;
 using System;
 using System.Collections.Generic;
@@ -68,14 +68,14 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return TimeSpan.Zero;
             }
 
-            if (TodayTimers.TryGetValue(player, out var sw))
+            if (TodayTimers.TryGetValue(player, out Stopwatch sw))
             {
-                var cached = TodayTimeCache.TryGetValue(player, out var ts) ? ts : TimeSpan.Zero;
+                TimeSpan cached = TodayTimeCache.TryGetValue(player, out TimeSpan ts) ? ts : TimeSpan.Zero;
                 return sw.Elapsed + cached;
             }
-            var t = Stopwatch.StartNew();
+            Stopwatch t = Stopwatch.StartNew();
             TodayTimers[player] = t;
-            var existing = TodayTimeCache.TryGetValue(player, out var cachedTime) ? cachedTime : TimeSpan.Zero;
+            TimeSpan existing = TodayTimeCache.TryGetValue(player, out TimeSpan cachedTime) ? cachedTime : TimeSpan.Zero;
             return t.Elapsed + existing;
         }
 
@@ -91,12 +91,12 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return TimeSpan.Zero;
             }
 
-            if (ServerTimers.TryGetValue(player, out var sw))
+            if (ServerTimers.TryGetValue(player, out Stopwatch sw))
             {
                 return sw.Elapsed;
             }
 
-            var t = Stopwatch.StartNew();
+            Stopwatch t = Stopwatch.StartNew();
             ServerTimers[player] = t;
             return t.Elapsed;
         }
@@ -108,7 +108,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            if (ServerTimers.TryGetValue(player, out var sw))
+            if (ServerTimers.TryGetValue(player, out Stopwatch sw))
             {
                 sw.Stop();
             }
@@ -126,13 +126,13 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return p;
             }
 
-            var sql = SQL;
+            MySQLConnect sql = SQL;
             if (sql == null)
             {
                 return 0;
             }
 
-            var (_, _, _, _, point, _, _, _, today_duration) = await sql.QueryUserAsync(player.UserId);
+            (int _, string _, int _, double? _, int point, string _, DateTime? _, TimeSpan? _, TimeSpan? today_duration) = await sql.QueryUserAsync(player.UserId);
             if (today_duration.HasValue)
             {
                 TodayTimeCache[player] = today_duration.Value;
@@ -149,7 +149,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            var atkStats = await PlayerManagementModule.GetOrCreateStats(player);
+            PlayerManagementModule.RoundStatistics atkStats = await PlayerManagementModule.GetOrCreateStats(player);
             int cur = atkStats.Points + points;
             if (cur < 0)
             {
@@ -168,7 +168,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            var atkStats = await PlayerManagementModule.GetOrCreateStats(player);
+            PlayerManagementModule.RoundStatistics atkStats = await PlayerManagementModule.GetOrCreateStats(player);
             int cur = atkStats.Deaths + count;
             if (cur < 0)
             {
@@ -177,13 +177,13 @@ namespace NS_site27_api.Modules.PlayerManagement
 
             PointCache[player] = cur;
             atkStats.Deaths = cur;
-            var sql = SQL;
+            MySQLConnect sql = SQL;
             if (sql == null)
             {
                 return;
             }
 
-            var (_, TotalDeaths, _) = await SQL?.QueryPlayerStatsAsync(player.UserId);
+            (int _, int TotalDeaths, int _) = await SQL?.QueryPlayerStatsAsync(player.UserId);
             _ = (SQL?.UpdatePlayerStatAsync(player.UserId, TotalDeaths: TotalDeaths + count));
 
         }
@@ -195,7 +195,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            var atkStats = await PlayerManagementModule.GetOrCreateStats(player);
+            PlayerManagementModule.RoundStatistics atkStats = await PlayerManagementModule.GetOrCreateStats(player);
             int cur = atkStats.Kills + count;
             if (cur < 0)
             {
@@ -204,13 +204,13 @@ namespace NS_site27_api.Modules.PlayerManagement
 
             PointCache[player] = cur;
             atkStats.Kills = cur;
-            var sql = SQL;
+            MySQLConnect sql = SQL;
             if (sql == null)
             {
                 return;
             }
 
-            var (TotalKills, _, _) = await SQL?.QueryPlayerStatsAsync(player.UserId);
+            (int TotalKills, int _, int _) = await SQL?.QueryPlayerStatsAsync(player.UserId);
             _ = (SQL?.UpdatePlayerStatAsync(player.UserId, TotalKills: TotalKills + count));
 
         }
@@ -222,7 +222,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            var atkStats = await PlayerManagementModule.GetOrCreateStats(player);
+            PlayerManagementModule.RoundStatistics atkStats = await PlayerManagementModule.GetOrCreateStats(player);
             int cur = atkStats.Escapes + count;
             if (cur < 0)
             {
@@ -231,13 +231,13 @@ namespace NS_site27_api.Modules.PlayerManagement
 
             PointCache[player] = cur;
             atkStats.Escapes = cur;
-            var sql = SQL;
+            MySQLConnect sql = SQL;
             if (sql == null)
             {
                 return;
             }
 
-            var (_, _, TotalEscapes) = await SQL?.QueryPlayerStatsAsync(player.UserId);
+            (int _, int _, int TotalEscapes) = await SQL?.QueryPlayerStatsAsync(player.UserId);
             _ = (SQL?.UpdatePlayerStatAsync(player.UserId, TotalEscapes: TotalEscapes + count));
 
         }

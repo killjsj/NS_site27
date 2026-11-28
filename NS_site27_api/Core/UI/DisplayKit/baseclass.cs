@@ -1,5 +1,5 @@
-﻿using DisplayKit.Elements;
-using Exiled.API.Features;
+using DisplayKit.Elements;
+using LabApi.Features.Wrappers;
 using System;
 namespace NS_site27_api.Core.UI.DisplayKit
 {

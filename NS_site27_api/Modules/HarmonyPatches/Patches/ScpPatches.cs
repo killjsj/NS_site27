@@ -1,5 +1,5 @@
-using Exiled.API.Features;
 using HarmonyLib;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Modules.PlayerManagement;
 using PlayerRoles;
 using PlayerRoles.FirstPersonControl;
@@ -17,7 +17,7 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         [HarmonyPrefix]
         public static bool Prefix(FpcStateProcessor __instance, ref float __result)
         {
-            var hub = (ReferenceHub)hubField?.GetValue(__instance);
+            ReferenceHub hub = (ReferenceHub)hubField?.GetValue(__instance);
 
             if (hub != null)
             {
@@ -42,7 +42,7 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         [HarmonyTranspiler]
         public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
-            var codes = new List<CodeInstruction>(instructions);
+            List<CodeInstruction> codes = new(instructions);
             for (int i = 0; i < codes.Count; i++)
             {
                 if (
@@ -60,12 +60,10 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         }
         public static bool CheckScpAndHuman(ReferenceHub hub)
         {
-            if (hub == null)
-            {
-                return false;
-            }
-
-            return hub.IsHuman() || Player.TryGet(hub, out var player) && (ScpToPlayerChat.TalkTohumanScp.Contains(player) || (player.Role.Type == RoleTypeId.Scp079 && ScpToPlayerChat.Scp079AllowIntercom.Contains(hub)));
+            return hub != null && (hub.IsHuman()
+                || ScpToPlayerChat.TalkTohumanScp.Contains(Player.Get(hub))
+                || (hub.roleManager.CurrentRole.RoleTypeId == RoleTypeId.Scp079
+                    && ScpToPlayerChat.Scp079AllowIntercom.Contains(hub)));
         }
         [HarmonyPatch("CheckRange")]
         [HarmonyPostfix]
@@ -103,11 +101,11 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         [HarmonyPrefix]
         public static bool Prefix()
         {
-            foreach (var item in Player.Enumerable)
+            foreach (Player item in Player.List)
             {
-                if (item.Role.Type != RoleTypeId.Overwatch)
+                if (item.Role != RoleTypeId.Overwatch)
                 {
-                    item.RoleManager.ServerSetRole(RoleTypeId.Spectator, RoleChangeReason.RoundStart);
+                    item.ReferenceHub.roleManager.ServerSetRole(RoleTypeId.Spectator, RoleChangeReason.RoundStart);
                 }
             }
             return true;

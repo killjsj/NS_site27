@@ -79,27 +79,6 @@
     <Reference Include="CommandSystem.Core, Version=0.0.0.0, Culture=neutral, processorArchitecture=MSIL">
       <HintPath>..\packages\ExMod.Exiled.9.14.2\lib\net48\CommandSystem.Core.dll</HintPath>
     </Reference>
-    <Reference Include="Exiled.API, Version=9.14.2.0, Culture=neutral, processorArchitecture=AMD64">
-      <HintPath>..\packages\ExMod.Exiled.9.14.2\lib\net48\Exiled.API.dll</HintPath>
-    </Reference>
-    <Reference Include="Exiled.CreditTags, Version=9.14.2.0, Culture=neutral, processorArchitecture=AMD64">
-      <HintPath>..\packages\ExMod.Exiled.9.14.2\lib\net48\Exiled.CreditTags.dll</HintPath>
-    </Reference>
-    <Reference Include="Exiled.CustomItems, Version=9.14.2.0, Culture=neutral, processorArchitecture=AMD64">
-      <HintPath>..\packages\ExMod.Exiled.9.14.2\lib\net48\Exiled.CustomItems.dll</HintPath>
-    </Reference>
-    <Reference Include="Exiled.CustomRoles, Version=9.14.2.0, Culture=neutral, processorArchitecture=AMD64">
-      <HintPath>..\packages\ExMod.Exiled.9.14.2\lib\net48\Exiled.CustomRoles.dll</HintPath>
-    </Reference>
-    <Reference Include="Exiled.Events, Version=9.14.2.0, Culture=neutral, processorArchitecture=AMD64">
-      <HintPath>..\packages\ExMod.Exiled.9.14.2\lib\net48\Exiled.Events.dll</HintPath>
-    </Reference>
-    <Reference Include="Exiled.Loader, Version=9.14.2.0, Culture=neutral, processorArchitecture=AMD64">
-      <HintPath>..\packages\ExMod.Exiled.9.14.2\lib\net48\Exiled.Loader.dll</HintPath>
-    </Reference>
-    <Reference Include="Exiled.Permissions, Version=9.14.2.0, Culture=neutral, processorArchitecture=AMD64">
-      <HintPath>..\packages\ExMod.Exiled.9.14.2\lib\net48\Exiled.Permissions.dll</HintPath>
-    </Reference>
     <Reference Include="Google.Protobuf, Version=3.35.1.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604, processorArchitecture=MSIL">
       <HintPath>..\packages\Google.Protobuf.3.35.1\lib\net45\Google.Protobuf.dll</HintPath>
     </Reference>
@@ -227,6 +206,9 @@
     </Reference>
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Xml" />
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>C:\Program Files (x86)\Steam\steamapps\common\SCP Secret Laboratory Dedicated Server\SCPSL_Data\Managed\Unity.TextMeshPro.dll</HintPath>
+    </Reference>
     <Reference Include="UnityEngine">
       <HintPath>C:\Program Files (x86)\Steam\steamapps\common\SCP Secret Laboratory Dedicated Server\SCPSL_Data\Managed\UnityEngine.dll</HintPath>
     </Reference>
@@ -270,6 +252,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Core\czsz.cs" />
+    <Compile Include="Core\IWrapper.cs" />
+    <Compile Include="Core\Log.cs" />
     <Compile Include="Core\UI\DisplayKit\baseclass.cs" />
     <Compile Include="Core\UI\DisplayKit\DisplayKitRunner.cs" />
     <Compile Include="Core\UI\DisplayKit\DisplayKitTempInterface.cs" />
@@ -281,7 +265,6 @@
     <Compile Include="Modules\badge\BadgeAssignModule.cs" />
     <Compile Include="Modules\BanSystem\BanVeriferAndRAQuery.cs" />
     <Compile Include="Modules\Chat\ChatLayer.cs" />
-    <Compile Include="Modules\CustomRolePlus\CustomRolePlus.cs" />
     <Compile Include="Modules\HarmonyPatches\Patches\CommandProcessorPatch.cs" />
     <Compile Include="Modules\HarmonyPatches\Patches\RefHubPatch.cs" />
     <Compile Include="Modules\ItemCleaner\ItemCleanerModule.cs" />
@@ -301,8 +284,18 @@
     <Compile Include="Modules\path\RoomGraphTypes.cs" />
     <Compile Include="Modules\PlayerManagement\PlayerManagerDisplayKitHUD.cs" />
     <Compile Include="Modules\PlayerManagement\ScpToPlayerChat.cs" />
+    <Compile Include="Modules\SettingManager\ButtonSetting.cs" />
+    <Compile Include="Modules\SettingManager\DropdownSetting.cs" />
+    <Compile Include="Modules\SettingManager\HeaderSetting.cs" />
+    <Compile Include="Modules\SettingManager\KeybindSetting.cs" />
+    <Compile Include="Modules\SettingManager\SettingBase.cs" />
     <Compile Include="Modules\SettingManager\SettingManager.cs" />
     <Compile Include="Modules\SettingManager\SettingManagerConfig.cs" />
+    <Compile Include="Modules\SettingManager\SliderSetting.cs" />
+    <Compile Include="Modules\SettingManager\TextInputSetting.cs" />
+    <Compile Include="Modules\SettingManager\TwoButtonsSetting.cs" />
+    <Compile Include="Modules\SettingManager\UserTextInputSetting.cs" />
+    <Compile Include="Modules\SpawnProtection\T.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Plugin.cs" />
     <Compile Include="Core\CorePlugin.cs" />

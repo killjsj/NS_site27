@@ -1,11 +1,9 @@
-using Exiled.API.Features;
-using Exiled.API.Features.Doors;
 using Interactables.Interobjects.DoorUtils;
+using LabApi.Features.Wrappers;
 using MapGeneration;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-
 namespace FacilityNavigation
 {
     public class RoomNode
@@ -22,7 +20,7 @@ namespace FacilityNavigation
 
         public override string ToString()
         {
-            return Room != null ? $"{Room.Name} ({Room.Type})" : "<null>";
+            return Room != null ? $"{Room.Name}" : "<null>";
         }
     }
 

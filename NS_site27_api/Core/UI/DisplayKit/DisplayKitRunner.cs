@@ -1,6 +1,6 @@
-﻿using DisplayKit.Elements;
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
+using DisplayKit.Elements;
+using LabApi.Features.Console;
+using LabApi.Features.Wrappers;
 using MEC;
 using System;
 using System.Collections.Generic;
@@ -53,7 +53,7 @@ namespace NS_site27_api.Core.UI.DisplayKit
         }
         public DisplayLayer? UnregisterLayer(string id)
         {
-            var l = GetLayer(id);
+            DisplayLayer l = GetLayer(id);
             if (l != null)
             {
                 _ = Layers.Remove(l);
@@ -75,7 +75,7 @@ namespace NS_site27_api.Core.UI.DisplayKit
             {
                 RegisterLayer(layer);
             }
-            if (!Players.TryGetValue(player, out var l))
+            if (!Players.TryGetValue(player, out Dictionary<PlayerDisplayer, CoroutineHandle> l))
             {
                 l = new();
                 Players[player] = l;
@@ -84,21 +84,21 @@ namespace NS_site27_api.Core.UI.DisplayKit
             {
                 return;
             }
-            var c = DisplayCanvas.Create();
+            DisplayCanvas c = DisplayCanvas.Create();
             layer.InitNodes(player, c);
-            var er = new PlayerDisplayer() { canvas = c, displayLayer = layer, player = player };
-            var ch = Timing.RunCoroutine(Updater(er));
+            PlayerDisplayer er = new() { canvas = c, displayLayer = layer, player = player };
+            CoroutineHandle ch = Timing.RunCoroutine(Updater(er));
             l.Add(er, ch);
             c.Show(player.ReferenceHub);
         }
         public void AddLayer(Player player, string id)
         {
-            var layer = GetLayer(id);
+            DisplayLayer layer = GetLayer(id);
             if (layer == null)
             {
                 return;
             }
-            if (!Players.TryGetValue(player, out var l))
+            if (!Players.TryGetValue(player, out Dictionary<PlayerDisplayer, CoroutineHandle> l))
             {
                 l = new();
                 Players[player] = l;
@@ -107,10 +107,10 @@ namespace NS_site27_api.Core.UI.DisplayKit
             {
                 return;
             }
-            var c = DisplayCanvas.Create();
+            DisplayCanvas c = DisplayCanvas.Create();
             layer.InitNodes(player, c);
-            var er = new PlayerDisplayer() { canvas = c, displayLayer = layer, player = player };
-            var ch = Timing.RunCoroutine(Updater(er));
+            PlayerDisplayer er = new() { canvas = c, displayLayer = layer, player = player };
+            CoroutineHandle ch = Timing.RunCoroutine(Updater(er));
             l.Add(er, ch);
             c.Show(player.ReferenceHub);
         }
@@ -131,20 +131,20 @@ namespace NS_site27_api.Core.UI.DisplayKit
                 }
                 catch (Exception ex)
                 {
-                    Log.Error($"Failed to update ui at pass_player:{Displayer.player} in id: {Displayer.displayLayer.Id} due:{ex}");
+                    Logger.Error($"Failed to update ui at pass_player:{Displayer.player} in id: {Displayer.displayLayer.Id} due:{ex}");
                 }
                 yield return Timing.WaitForSeconds((float)Displayer.displayLayer.updateTime.TotalSeconds);
             }
         }
         public void SetVisible(bool vis, Player player, DisplayLayer layer)
         {
-            if (!Players.TryGetValue(player, out var l))
+            if (!Players.TryGetValue(player, out Dictionary<PlayerDisplayer, CoroutineHandle> l))
             {
                 l = new();
                 Players[player] = l;
                 return;
             }
-            var r = l.FirstOrDefault(x => x.Key.displayLayer == layer);
+            KeyValuePair<PlayerDisplayer, CoroutineHandle> r = l.FirstOrDefault(x => x.Key.displayLayer == layer);
             if (r.Key == null)
             {
                 return;
@@ -153,18 +153,18 @@ namespace NS_site27_api.Core.UI.DisplayKit
         }
         public void SetVisible(bool vis, Player player, string id)
         {
-            var layer = GetLayer(id);
+            DisplayLayer layer = GetLayer(id);
             if (layer == null)
             {
                 return;
             }
-            if (!Players.TryGetValue(player, out var l))
+            if (!Players.TryGetValue(player, out Dictionary<PlayerDisplayer, CoroutineHandle> l))
             {
                 l = new();
                 Players[player] = l;
                 return;
             }
-            var r = l.FirstOrDefault(x => x.Key.displayLayer == layer);
+            KeyValuePair<PlayerDisplayer, CoroutineHandle> r = l.FirstOrDefault(x => x.Key.displayLayer == layer);
             if (r.Key == null)
             {
                 return;
@@ -177,13 +177,13 @@ namespace NS_site27_api.Core.UI.DisplayKit
             {
                 RegisterLayer(layer);
             }
-            if (!Players.TryGetValue(player, out var l))
+            if (!Players.TryGetValue(player, out Dictionary<PlayerDisplayer, CoroutineHandle> l))
             {
                 l = new();
                 Players[player] = l;
                 return;
             }
-            var re = l.FirstOrDefault(x => x.Key.displayLayer == layer);
+            KeyValuePair<PlayerDisplayer, CoroutineHandle> re = l.FirstOrDefault(x => x.Key.displayLayer == layer);
             if (re.Key == null)
             {
                 return;
@@ -199,18 +199,18 @@ namespace NS_site27_api.Core.UI.DisplayKit
         }
         public void RemoveLayer(Player player, string id)
         {
-            var layer = GetLayer(id);
+            DisplayLayer layer = GetLayer(id);
             if (layer == null)
             {
                 return;
             }
-            if (!Players.TryGetValue(player, out var l))
+            if (!Players.TryGetValue(player, out Dictionary<PlayerDisplayer, CoroutineHandle> l))
             {
                 l = new();
                 Players[player] = l;
                 return;
             }
-            var re = l.FirstOrDefault(x => x.Key.displayLayer == layer);
+            KeyValuePair<PlayerDisplayer, CoroutineHandle> re = l.FirstOrDefault(x => x.Key.displayLayer == layer);
             if (re.Key == null)
             {
                 return;
@@ -227,18 +227,19 @@ namespace NS_site27_api.Core.UI.DisplayKit
         public void Disable()
         {
             Instance = null;
-            Exiled.Events.Handlers.Player.Left -= Left;
-            Exiled.Events.Handlers.Server.RestartingRound -= restart;
+            LabApi.Events.Handlers.PlayerEvents.Left -= Left;
+            LabApi.Events.Handlers.ServerEvents.RoundRestarted -= restart;
             Layers.Clear();
             Players.Clear();
         }
-        public void Left(LeftEventArgs ev)
+        public void Left(LabApi.Events.Arguments.PlayerEvents.PlayerLeftEventArgs ev)
         {
-            if (Players.TryGetValue(ev.Player, out var v))
+            Player player = ev.Player;
+            if (Players.TryGetValue(player, out Dictionary<PlayerDisplayer, CoroutineHandle> v))
             {
                 if (v != null)
                 {
-                    foreach (var item in v)
+                    foreach (KeyValuePair<PlayerDisplayer, CoroutineHandle> item in v)
                     {
                         try
                         {
@@ -247,23 +248,23 @@ namespace NS_site27_api.Core.UI.DisplayKit
                                 _ = Timing.KillCoroutines(item.Value);
                             }
 
-                            item.Key.displayLayer.DestroyNodes(ev.Player, item.Key.canvas);
+                            item.Key.displayLayer.DestroyNodes(player, item.Key.canvas);
                             item.Key.canvas?.Destroy();
                         }
                         catch (Exception e)
                         {
-                            Log.Error($"Failed to destroy! {e}");
+                            Logger.Error($"Failed to destroy! {e}");
                         }
                     }
                 }
             }
-            _ = Players.Remove(ev.Player);
+            _ = Players.Remove(player);
         }
         public void restart()
         {
-            foreach (var player in Players)
+            foreach (KeyValuePair<Player, Dictionary<PlayerDisplayer, CoroutineHandle>> player in Players)
             {
-                foreach (var item in player.Value)
+                foreach (KeyValuePair<PlayerDisplayer, CoroutineHandle> item in player.Value)
                 {
                     _ = Timing.KillCoroutines(item.Value);
 
@@ -278,7 +279,7 @@ namespace NS_site27_api.Core.UI.DisplayKit
                     }
                     catch (Exception e)
                     {
-                        Log.Error(e);
+                        Logger.Error(e);
                     }
                 }
             }
@@ -288,8 +289,8 @@ namespace NS_site27_api.Core.UI.DisplayKit
         public void Enable()
         {
             Instance = this;
-            Exiled.Events.Handlers.Player.Left += Left;
-            Exiled.Events.Handlers.Server.RestartingRound += restart;
+            LabApi.Events.Handlers.PlayerEvents.Left += Left;
+            LabApi.Events.Handlers.ServerEvents.RoundRestarted += restart;
         }
     }
     public static class DisplayKitExt

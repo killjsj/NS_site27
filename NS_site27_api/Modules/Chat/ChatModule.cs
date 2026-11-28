@@ -1,12 +1,13 @@
 using CommandSystem;
-using Exiled.Events.EventArgs.Player;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using NS_site27_api.Core.UI.DisplayKit;
 using PlayerRoles;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Player = Exiled.API.Features.Player;
 using Time = UnityEngine.Time;
 
 namespace NS_site27_api.Modules.Chat
@@ -106,7 +107,7 @@ namespace NS_site27_api.Modules.Chat
                 return false;
             }
 
-            if (!recentMessageTimes.TryGetValue(userId, out var times))
+            if (!recentMessageTimes.TryGetValue(userId, out List<float> times))
             {
                 times = new List<float>();
                 recentMessageTimes[userId] = times;
@@ -132,7 +133,7 @@ namespace NS_site27_api.Modules.Chat
         public static void RecordMessageSend(Player player)
         {
             string userId = player.UserId;
-            if (!recentMessageTimes.TryGetValue(userId, out var times))
+            if (!recentMessageTimes.TryGetValue(userId, out List<float> times))
             {
                 times = new List<float>();
                 recentMessageTimes[userId] = times;
@@ -143,7 +144,7 @@ namespace NS_site27_api.Modules.Chat
         {
             ChatList.Clear();
             AdminList.Clear();
-            foreach (var key in TeamList.Keys)
+            foreach (Team key in TeamList.Keys)
             {
                 TeamList[key].Clear();
             }
@@ -153,7 +154,7 @@ namespace NS_site27_api.Modules.Chat
         }
         public static string GetTeamColor(Team team)
         {
-            return teamColors.TryGetValue(team, out var color) ? color : "#FFFFFF";
+            return teamColors.TryGetValue(team, out string color) ? color : "#FFFFFF";
         }
     }
     public class ChatModule : ModuleBase<ChatConfig>
@@ -161,22 +162,22 @@ namespace NS_site27_api.Modules.Chat
         public override string ModuleName => "Chat";
         public static ChatModule Ins { get; private set; }
 
-        public void Verified(VerifiedEventArgs ev)
+        public void Verified(PlayerJoinedEventArgs ev)
         {
-            ev.Player?.AddLayer("ChatLayer");
+            ev.Player.AddLayer("ChatLayer");
         }
 
         public override void OnEnable()
         {
             ChatManager.SetConfig(Config);
-            Exiled.Events.Handlers.Player.Verified += Verified;
+            PlayerEvents.Joined += Verified;
             Ins = this;
         }
 
         public override void OnDisable()
         {
             ChatManager.Cleanup();
-            Exiled.Events.Handlers.Player.Verified -= Verified;
+            PlayerEvents.Joined -= Verified;
             Ins = null;
         }
 
@@ -268,7 +269,7 @@ namespace NS_site27_api.Modules.Chat
                 return false;
             }
             string message = string.Join(" ", arguments);
-            var team = player.Role.Team;
+            Team team = player.RoleBase.Team;
             _ = ChatManager.GetTeamColor(team);
             switch (team)
             {

@@ -99,6 +99,8 @@ namespace Next_generationSite_27.UnionP
 
             bool ICommand.Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
             {
+                response = $"unavailable!";
+                return false;
                 response = $"done!";
                 if (arguments.Count > 0) { 
                     if(panel.surfaceText == null || panel.hczText == null)

@@ -1,5 +1,5 @@
-using Exiled.API.Features;
 using HarmonyLib;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.EventHandle;
 using PlayerRoles;
@@ -16,7 +16,7 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         [HarmonyPrefix]
         public static bool IsDamageablePrefix(ReferenceHub attacker, ReferenceHub victim, ref bool __result)
         {
-            var ffManager = GetFFManager();
+            IFFManager ffManager = GetFFManager();
             if (ffManager != null)
             {
                 __result = (ServerConfigSynchronizer.Singleton.MainBoolsSync & 1) == 1 || FFIsEnemy(attacker, victim);
@@ -29,7 +29,7 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         [HarmonyPrefix]
         public static bool IsEnemyPrefix(ReferenceHub attacker, ReferenceHub victim, ref bool __result)
         {
-            var ffManager = GetFFManager();
+            IFFManager ffManager = GetFFManager();
             if (ffManager != null)
             {
                 __result = FFIsEnemy(attacker, victim);
@@ -40,7 +40,7 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
 
         private static bool FFIsEnemy(ReferenceHub attacker, ReferenceHub victim)
         {
-            var ffManager = GetFFManager();
+            IFFManager ffManager = GetFFManager();
             if (ffManager == null)
             {
                 return IsEnemyDefault(attacker?.GetTeam() ?? Team.Dead, victim?.GetTeam() ?? Team.Dead);
@@ -56,14 +56,14 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
                 return false;
             }
 
-            var a = Player.Get(attacker);
-            var v = Player.Get(victim);
+            Player a = Player.Get(attacker);
+            Player v = Player.Get(victim);
             return a == null || v == null || ffManager.IsDamaging(a, v);
         }
 
         private static IFFManager GetFFManager()
         {
-            var ehModule = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
+            ItemCleanerModule ehModule = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
             return ehModule?.CurrentFFManager;
         }
 
@@ -88,13 +88,13 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         [HarmonyPrefix]
         public static bool ProcessDamagePrefix(AttackerDamageHandler __instance, ReferenceHub ply)
         {
-            var ffManager = GetFFManager();
+            IFFManager ffManager = GetFFManager();
             return ffManager == null || __instance.Attacker.Hub == null || ply == null;
         }
 
         private static IFFManager GetFFManager()
         {
-            var ehModule = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
+            ItemCleanerModule ehModule = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
             return ehModule?.CurrentFFManager;
         }
     }

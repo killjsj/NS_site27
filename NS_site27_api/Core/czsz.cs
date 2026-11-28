@@ -1,10 +1,9 @@
-﻿using AutoEvent.API;
+using AutoEvent.API;
 using AutoEvent.API.Enums;
 using AutoEvent.Interfaces;
+using DisplayKit;
 using DisplayKit.Elements;
-using Exiled.API.Enums;
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
+using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
 using PlayerRoles;
@@ -14,6 +13,7 @@ using System.Diagnostics;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Core
 {
@@ -84,7 +84,7 @@ namespace NS_site27_api.Core
 
             if (coroutines != null)
             {
-                foreach (var item in coroutines)
+                foreach (CoroutineHandle item in coroutines)
                 {
                     _ = Timing.KillCoroutines(item);
                 }
@@ -137,7 +137,7 @@ namespace NS_site27_api.Core
         {
             p?.Stop();
             p = null;
-            foreach (var item in Player.Enumerable)
+            foreach (Player item in Player.ReadyList)
             {
                 item.RemoveLayer("czszUI");
             }
@@ -152,43 +152,44 @@ namespace NS_site27_api.Core
         protected override void RegisterEvents()
         {
             base.RegisterEvents();
-            Exiled.Events.Handlers.Player.Died += Handlers_Player_Died;
+            LabApi.Events.Handlers.PlayerEvents.Death += Handlers_Player_Died;
         }
         protected override void UnregisterEvents()
         {
             base.UnregisterEvents();
-            Exiled.Events.Handlers.Player.Died -= Handlers_Player_Died;
+            LabApi.Events.Handlers.PlayerEvents.Death -= Handlers_Player_Died;
         }
-        public void Handlers_Player_Died(DiedEventArgs ev)
+        public void Handlers_Player_Died(LabApi.Events.Arguments.PlayerEvents.PlayerDeathEventArgs ev)
         {
-            bool IsAteam = ATeam.Contains(ev.Player);
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            bool IsAteam = ATeam.Contains(player);
             if (IsAteam)
             {
                 Bpoints += 5;
                 if (Config.TotalLives - ALives > 0)
                 {
-                    ev.Player.Ex2LabPly().GiveLoadout(Config.ALoadouts);
+                    ev.Player.GiveLoadout(Config.ALoadouts);
                     ALives += 1;
                 }
                 else
                 {
                     stop = true;
                 }
-                ev.Player.Position = ASpawnPoint.transform.position;
+                player.Position = ASpawnPoint.transform.position;
             }
             else
             {
                 Apoints += 5;
                 if (Config.TotalLives - BLives > 0)
                 {
-                    ev.Player.Ex2LabPly().GiveLoadout(Config.BLoadouts);
+                    ev.Player.GiveLoadout(Config.BLoadouts);
                     BLives += 1;
                 }
                 else
                 {
                     stop = true;
                 }
-                ev.Player.Position = BSpawnPoint.transform.position;
+                player.Position = BSpawnPoint.transform.position;
             }
 
         }
@@ -196,13 +197,13 @@ namespace NS_site27_api.Core
         {
             while (!stop)
             {
-                foreach (var point in InPoint.Keys.ToList())
+                foreach (pointType point in InPoint.Keys.ToList())
                 {
-                    var playersInPoint = InPoint[point];
+                    HashSet<Player> playersInPoint = InPoint[point];
                     var aPlayers = playersInPoint.Intersect(ATeam).Count();
                     var bPlayers = playersInPoint.Intersect(BTeam).Count();
 
-                    var progress = TPoint[point];
+                    (float A, float B) progress = TPoint[point];
                     if (aPlayers == bPlayers && aPlayers > 1)
                     {
                         if (progress.A > 0) { progress.A -= UnityEngine.Random.Range(-1, 2); ; }
@@ -265,13 +266,13 @@ namespace NS_site27_api.Core
         {
             while (true)
             {
-                foreach (var item in InPoint)
+                foreach (KeyValuePair<pointType, HashSet<Player>> item in InPoint)
                 {
-                    var point = item.Key;
-                    var players = item.Value;
-                    var Aplayers = players.Intersect(ATeam).ToList();
-                    var Bplayers = players.Intersect(BTeam).ToList();
-                    var (A, B) = TPoint[point];
+                    pointType point = item.Key;
+                    HashSet<Player> players = item.Value;
+                    List<Player> Aplayers = players.Intersect(ATeam).ToList();
+                    List<Player> Bplayers = players.Intersect(BTeam).ToList();
+                    (float A, float B) = TPoint[point];
                     if (A > B && A >= 80)
                     {
                         if (Bplayers.Count > 0)
@@ -319,13 +320,13 @@ namespace NS_site27_api.Core
             ALives = 0;
             BLives = 0;
             stop = false;
-            foreach (var item in MapInfo.Map.AttachedBlocks)
+            foreach (GameObject item in MapInfo.Map.AttachedBlocks)
             {
                 switch (item.name)
                 {
                     case "ATrigger":
                         {
-                            var ac = item.AddComponent<PointTrigger>();
+                            PointTrigger ac = item.AddComponent<PointTrigger>();
                             ac.pointtype = pointType.A;
                             if (!item.TryGetComponent(out BoxCollider boxCollider))
                             {
@@ -337,7 +338,7 @@ namespace NS_site27_api.Core
                         }
                     case "BTrigger":
                         {
-                            var ac = item.AddComponent<PointTrigger>();
+                            PointTrigger ac = item.AddComponent<PointTrigger>();
                             ac.pointtype = pointType.B;
                             if (!item.TryGetComponent(out BoxCollider boxCollider))
                             {
@@ -349,7 +350,7 @@ namespace NS_site27_api.Core
                         }
                     case "CTrigger":
                         {
-                            var ac = item.AddComponent<PointTrigger>();
+                            PointTrigger ac = item.AddComponent<PointTrigger>();
                             ac.pointtype = pointType.C;
                             if (!item.TryGetComponent(out BoxCollider boxCollider))
                             {
@@ -398,20 +399,20 @@ namespace NS_site27_api.Core
             }
             time.Restart();
             int i = 0;
-            var list3 = from _ in Player.Enumerable
-                        orderby UnityEngine.Random.value
-                        select _;
-            foreach (var item in list3)
+            IOrderedEnumerable<Player> list3 = from _ in Player.ReadyList
+                                               orderby UnityEngine.Random.value
+                                               select _;
+            foreach (Player item in list3)
             {
                 if (i % 2 == 1)
                 {
-                    item.Ex2LabPly().GiveLoadout(Config.ALoadouts);
+                    item.GiveLoadout(Config.ALoadouts);
                     ATeam.Add(item);
                     item.Position = ASpawnPoint.transform.position;
                 }
                 else
                 {
-                    item.Ex2LabPly().GiveLoadout(Config.BLoadouts);
+                    item.GiveLoadout(Config.BLoadouts);
                     BTeam.Add(item);
                     item.Position = BSpawnPoint.transform.position;
                 }
@@ -427,7 +428,7 @@ namespace NS_site27_api.Core
         {
             public override string Id { get; set; } = "czszUI";
 
-            public override void InitNodes(Player target, DisplayCanvas canvas)
+            public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
             {
                 /*
                 canvas(UXML - id:0, Root) -> VisualElement(VisualElement - id:1, 1th child of canvas) 
@@ -453,19 +454,20 @@ namespace NS_site27_api.Core
                 zhanlText.Text.Overflow = TextOverflow.Ellipsis;
             }
 
-            public override void Update(Player target, DisplayCanvas canvas)
+            public override void Update(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
             {
-                foreach (var item in canvas.Children)
+                Player targetPlayer = Player.Get(target.ReferenceHub);
+                foreach (IDisplayElement item in canvas.Children)
                 {
                     var pointMess = "";
-                    foreach (var pair in InPoint)
+                    foreach (KeyValuePair<pointType, HashSet<Player>> pair in InPoint)
                     {
-                        var point = pair.Key;
-                        var players = pair.Value;
-                        var Aplayers = players.Intersect(ATeam).ToList();
-                        var Bplayers = players.Intersect(BTeam).ToList();
-                        var (A, B) = TPoint[point];
-                        var pl = target;
+                        pointType point = pair.Key;
+                        HashSet<Player> players = pair.Value;
+                        List<Player> Aplayers = players.Intersect(ATeam).ToList();
+                        List<Player> Bplayers = players.Intersect(BTeam).ToList();
+                        (float A, float B) = TPoint[point];
+                        Player pl = targetPlayer;
                         var color = "white";
                         if (pl != null)
                         {
@@ -489,11 +491,11 @@ namespace NS_site27_api.Core
         }
         public void OnEnable()
         {
-            var result = EventManager.RegisterEvent(this);
+            EventRegistrationResult result = EventManager.RegisterEvent(this);
             instance = this;
             if (result != EventRegistrationResult.Success)
             {
-                Log.Warn($"Failed to register event: {result}");
+                Logger.Warn($"Failed to register event: {result}");
             }
         }
 
@@ -578,7 +580,7 @@ namespace NS_site27_api.Core
                 return;
             }
 
-            player.Kill(DamageType.Falldown);
+            player.Kill();
         }
     }
     public class czszTranslation : EventTranslation
@@ -666,13 +668,6 @@ namespace NS_site27_api.Core
                 }
             }
         };
-        }
-    }
-    public static class Ex2Lab
-    {
-        public static LabApi.Features.Wrappers.Player Ex2LabPly(this Exiled.API.Features.Player player)
-        {
-            return LabApi.Features.Wrappers.Player.Get(player.ReferenceHub);
         }
     }
 }

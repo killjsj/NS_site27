@@ -1,14 +1,14 @@
-using Exiled.API.Enums;
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
-using Exiled.Events.EventArgs.Server;
+
+using CustomPlayerEffects;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Arguments.ServerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using Player = Exiled.API.Features.Player;
-using PlayerHandlers = Exiled.Events.Handlers.Player;
-using ServerHandlers = Exiled.Events.Handlers.Server;
+using Logger = LabApi.Features.Console.Logger;
 
 
 namespace NS_site27_api.Modules.SpawnProtection
@@ -27,32 +27,36 @@ namespace NS_site27_api.Modules.SpawnProtection
         public override string ModuleName => "SpawnProtection";
         public override void OnEnable()
         {
-            ServerHandlers.EndingRound += OnRoundEnd;
-            PlayerHandlers.Left += OnPlayerLeave;
-            PlayerHandlers.ChangingRole += ChangingRole;
-            PlayerHandlers.Shot += Shot;
-            ServerHandlers.RespawnedTeam += RespawnedTeam;
+            ServerEvents.RoundEnding += OnRoundEnd;
+            PlayerEvents.Left += OnPlayerLeave;
+            PlayerEvents.ChangingRole += ChangingRole;
+            PlayerEvents.ShotWeapon += Shot;
+            ServerEvents.WaveRespawned += RespawnedTeam;
         }
 
         public override void OnDisable()
         {
-            ServerHandlers.EndingRound -= OnRoundEnd;
-            PlayerHandlers.Left -= OnPlayerLeave;
-            PlayerHandlers.ChangingRole -= ChangingRole;
-            PlayerHandlers.Shot -= Shot;
-            ServerHandlers.RespawnedTeam -= RespawnedTeam;
+            ServerEvents.RoundEnding -= OnRoundEnd;
+            PlayerEvents.Left -= OnPlayerLeave;
+            PlayerEvents.ChangingRole -= ChangingRole;
+            PlayerEvents.ShotWeapon -= Shot;
+            ServerEvents.WaveRespawned -= RespawnedTeam;
         }
 
-        private void RespawnedTeam(RespawnedTeamEventArgs ev)
+        private void RespawnedTeam(WaveRespawnedEventArgs ev)
         {
-            if (Round.IsEnded)
+            if (Round.IsRoundEnded)
             {
                 return;
             }
 
-            foreach (var player in ev.Players)
+            foreach (Player labPlayer in ev.Players)
             {
-                ApplySpawnProtection(player);
+                Player player = Player.Get(labPlayer.ReferenceHub);
+                if (player != null)
+                {
+                    ApplySpawnProtection(player);
+                }
             }
         }
 
@@ -60,26 +64,32 @@ namespace NS_site27_api.Modules.SpawnProtection
         {
             try
             {
-                player.EnableEffect(EffectType.SpawnProtected, Config.ProtectTime);
+                player.EnableEffect<SpawnProtected>(1,Config.ProtectTime);
                 LoseProtectAt[player] = (false, Time.time);
 
             }
             catch (Exception ex)
             {
-                Log.Error($"[SpawnProtection] Error: {ex.Message}");
+                Logger.Error($"[SpawnProtection] Error: {ex.Message}");
             }
         }
-        private void Shot(ShotEventArgs ev)
+        private void Shot(PlayerShotWeaponEventArgs ev)
         {
-            if (ev.Player.GetEffect(EffectType.SpawnProtected) != null)
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            if (player == null)
             {
-                var effect = ev.Player.GetEffect(EffectType.SpawnProtected);
+                return;
+            }
+
+            if (player.GetEffect<SpawnProtected>() != null)
+            {
+                StatusEffectBase effect = player.GetEffect<SpawnProtected>();
 
                 if (Config.NoProtectWhenShoot && effect.IsEnabled && effect.TimeLeft > 0)
                 {
                     try
                     {
-                        LoseProtectAt[ev.Player] = (true, Time.time);
+                        LoseProtectAt[player] = (true, Time.time);
                         if (effect.Intensity != 0)
                         {
                             effect.ServerDisable();
@@ -88,28 +98,25 @@ namespace NS_site27_api.Modules.SpawnProtection
                     }
                     catch (Exception ex)
                     {
-                        Log.Error($"[SpawnProtection] Shot cancel error: {ex.Message}");
+                        Logger.Error($"[SpawnProtection] Shot cancel error: {ex.Message}");
                     }
-                }
-                else
-                {
-
                 }
             }
         }
 
-        private void OnPlayerLeave(LeftEventArgs ev)
+        private void OnPlayerLeave(PlayerLeftEventArgs ev)
         {
         }
 
-        private void OnRoundEnd(EndingRoundEventArgs ev)
+        private void OnRoundEnd(RoundEndingEventArgs ev)
         {
 
         }
 
-        private void ChangingRole(ChangingRoleEventArgs ev)
+        private void ChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            ev.Player.DisableEffect(EffectType.SpawnProtected);
+            Player player = Player.Get(ev.Player.ReferenceHub);
+            player?.DisableEffect<SpawnProtected>();
         }
     }
 }

@@ -1,7 +1,7 @@
-using Exiled.API.Features;
-using Exiled.API.Features.Pickups;
-using Exiled.Events.EventArgs.Player;
-using Exiled.Events.EventArgs.Server;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Arguments.ServerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MessageModule;
@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using YamlDotNet.Serialization;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Modules.ItemCleaner
 {
@@ -34,23 +35,23 @@ namespace NS_site27_api.Modules.ItemCleaner
         public override void OnEnable()
         {
 
-            Exiled.Events.Handlers.Server.WaitingForPlayers += OnWaitingForPlayers;
-            Exiled.Events.Handlers.Player.Verified += OnVerified;
-            Exiled.Events.Handlers.Server.RoundEnded += OnRoundEnded;
-            Exiled.Events.Handlers.Server.RoundStarted -= RoundStarted;
+            ServerEvents.WaitingForPlayers += OnWaitingForPlayers;
+            PlayerEvents.Joined += OnVerified;
+            ServerEvents.RoundEnded += OnRoundEnded;
+            ServerEvents.RoundStarted += RoundStarted;
             Ins = this;
         }
 
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Player.Verified -= OnVerified;
-            Exiled.Events.Handlers.Server.WaitingForPlayers -= OnWaitingForPlayers;
-            Exiled.Events.Handlers.Server.RoundEnded -= OnRoundEnded;
-            Exiled.Events.Handlers.Server.RoundStarted -= RoundStarted;
+            PlayerEvents.Joined -= OnVerified;
+            ServerEvents.WaitingForPlayers -= OnWaitingForPlayers;
+            ServerEvents.RoundEnded -= OnRoundEnded;
+            ServerEvents.RoundStarted -= RoundStarted;
         }
         private static CoroutineHandle _handle;
         private static bool _stop;
-        private void OnVerified(VerifiedEventArgs ev)
+        private void OnVerified(PlayerJoinedEventArgs ev)
         {
         }
         public static void RoundStarted()
@@ -75,13 +76,13 @@ namespace NS_site27_api.Modules.ItemCleaner
         public static bool countdownstart = false;
         private static IEnumerator<float> Cleaner()
         {
-            var module = ItemCleanerModule.Ins;
+            ItemCleanerModule module = ItemCleanerModule.Ins;
             if (module == null)
             {
                 yield break;
             }
 
-            var cfg = module.Config;
+            ItemCleanerConfig cfg = module.Config;
             float counter = -cfg.DoneCleanShowTime;
 
             while (!_stop)
@@ -95,7 +96,7 @@ namespace NS_site27_api.Modules.ItemCleaner
                 {
                     if (!countdownstart)
                     {
-                        foreach (var item in Player.Enumerable)
+                        foreach (Player item in Player.ReadyList)
                         {
                             item.AddHint("clean_startcountdown", cfg.CleanTime - counter, x => new MsgUpdateResult() { Content = ShowingStr, Title = "Clean!", NoticeCircleColor = Color.red }, PriorityLevel.High);
                         }
@@ -106,7 +107,7 @@ namespace NS_site27_api.Modules.ItemCleaner
                 else
                 {
                     countdownstart = false;
-                    foreach (var item in Player.Enumerable)
+                    foreach (Player item in Player.ReadyList)
                     {
                         item.RemoveHint("clean_startcountdown");
                     }
@@ -122,14 +123,14 @@ namespace NS_site27_api.Modules.ItemCleaner
             await Awaitable.MainThreadAsync();
             try
             {
-                var module = ItemCleanerModule.Ins;
-                var cfg = module.Config;
+                ItemCleanerModule module = ItemCleanerModule.Ins;
+                ItemCleanerConfig cfg = module.Config;
                 int cleanedItemCount = 0;
                 int cleanedBodyCount = 0;
-                foreach (var item in Ragdoll.List.ToArray())
+                foreach (Ragdoll item in Ragdoll.List.ToArray())
                 {
-                    var clean = true;
-                    foreach (var s049 in PlayerHUDManager.Scp.Where(x => x.Role.Type == RoleTypeId.Scp049))
+                    bool clean = true;
+                    foreach (var s049 in PlayerHUDManager.Scp.Where(x => x.Role == RoleTypeId.Scp049))
                     {
                         if (Vector3.Distance(s049.Position, item.Position) < 20)
                         {
@@ -147,10 +148,10 @@ namespace NS_site27_api.Modules.ItemCleaner
                         await Awaitable.NextFrameAsync();
                     }
                 }
-                foreach (var item in Pickup.List.ToArray())
+                foreach (Pickup item in Pickup.List.ToArray())
                 {
-                    var clean = true;
-                    foreach (var player in Player.Enumerable.Where(x => x.IsAlive))
+                    bool clean = true;
+                    foreach (Player player in Player.ReadyList.Where(x => x.IsAlive))
                     {
                         if (Vector3.Distance(player.Position, item.Position) < 20)
                         {
@@ -173,7 +174,7 @@ namespace NS_site27_api.Modules.ItemCleaner
                         await Awaitable.NextFrameAsync();
                     }
                 }
-                foreach (var item in Player.Enumerable)
+                foreach (Player item in Player.ReadyList)
                 {
 
                     item.AddHint("DoneCleanShow", cfg.DoneCleanShowTime, x => new MsgUpdateResult() { Content = ShowingStr, Title = "Cleaned", NoticeCircleColor = Color.green });
@@ -181,7 +182,7 @@ namespace NS_site27_api.Modules.ItemCleaner
 
                 ShowingStr = cfg.DoneClean.Replace("{body}", cleanedBodyCount.ToString()).Replace("{item}", cleanedItemCount.ToString());
                 await Awaitable.WaitForSecondsAsync(cfg.DoneCleanShowTime);
-                foreach (var item in Player.Enumerable)
+                foreach (Player item in Player.ReadyList)
                 {
                     item.RemoveHint("DoneCleanShow");
                 }
@@ -189,7 +190,7 @@ namespace NS_site27_api.Modules.ItemCleaner
             }
             catch (Exception e)
             {
-                Log.Error(e);
+                Logger.Error(e);
             }
         }
     }

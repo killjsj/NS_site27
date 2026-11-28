@@ -1,5 +1,6 @@
-﻿using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
+﻿using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Handlers;
+using LabApi.Features.Console;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MySQL;
 using NS_site27_api.Modules.PlayerManagement;
@@ -19,15 +20,15 @@ namespace NS_site27_api.Modules.Badge
 
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Player.Verified -= Player_Verified;
+            PlayerEvents.Joined -= Player_Verified;
 
         }
 
         public override void OnEnable()
         {
-            Exiled.Events.Handlers.Player.Verified += Player_Verified;
+            PlayerEvents.Joined += Player_Verified;
         }
-        public static async void Player_Verified(VerifiedEventArgs ev)
+        public static async void Player_Verified(PlayerJoinedEventArgs ev)
         {
             try
             {
@@ -36,17 +37,17 @@ namespace NS_site27_api.Modules.Badge
                     return;
                 }
 
-                var PB = await sql.QueryBadgeAsync(userid: ev.Player.UserId);
+                List<(string player_name, string badge, string color, DateTime expiration_date, bool is_permanent, string notes)> PB = await sql.QueryBadgeAsync(userid: ev.Player.UserId);
                 if (PB != null)
                 {
                     if (PB.Count > 0)
                     {
 
-                        foreach (var (player_name, badge, color, expiration_date, is_permanent, notes) in PB)
+                        foreach ((string player_name, string badge, string color, DateTime expiration_date, bool is_permanent, string notes) in PB)
                         {
                             if (is_permanent || expiration_date <= DateTime.Now)
                             {
-                                var text = badge;
+                                string text = badge;
                                 List<string> colors = new();
                                 color.Split(',').ForEach(colors.Add);
                                 PlayerStateManager.badges[ev.Player.UserId] = (player_name, text, colors, expiration_date, is_permanent, notes);
@@ -56,7 +57,7 @@ namespace NS_site27_api.Modules.Badge
                     }
                 }
             }
-            catch (Exception ex) { Log.Error($"[BadgeAssign] Player_Verified: {ex}"); }
+            catch (Exception ex) { Logger.Error($"[BadgeAssign] Player_Verified: {ex}"); }
         }
     }
 }

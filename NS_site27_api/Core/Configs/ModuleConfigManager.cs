@@ -1,4 +1,5 @@
-using Exiled.API.Features;
+using LabApi.Features.Console;
+using LabApi.Loader;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,7 +38,7 @@ namespace NS_site27_api.Core
 
         public static void Initialize(Plugin plugin)
         {
-            ConfigDir = Path.Combine(Path.GetDirectoryName(plugin.ConfigPath), "ModulesConfig", Server.Port.ToString());
+            ConfigDir = Path.Combine(ConfigurationLoader.GetConfigDirectory(plugin).FullName, "ModulesConfig", ServerStatic.ServerPort.ToString());
             if (!Directory.Exists(ConfigDir))
             {
                 _ = Directory.CreateDirectory(ConfigDir);
@@ -50,26 +51,26 @@ namespace NS_site27_api.Core
         }
         public static T Get<T>(string moduleName) where T : ModuleConfigBase, new()
         {
-            if (ConfigCache.TryGetValue(moduleName, out var cached))
+            if (ConfigCache.TryGetValue(moduleName, out object cached))
             {
                 return (T)cached;
             }
 
-            var path = Path.Combine(ConfigDir, $"{moduleName}.yml");
+            string path = Path.Combine(ConfigDir, $"{moduleName}.yml");
 
             if (File.Exists(path))
             {
                 try
                 {
-                    var yaml = File.ReadAllText(path);
-                    var config = Deserializer.Deserialize<T>(yaml);
+                    string yaml = File.ReadAllText(path);
+                    T config = Deserializer.Deserialize<T>(yaml);
                     config.ModuleName = moduleName;
                     ConfigCache[moduleName] = config;
                     return config;
                 }
                 catch (Exception ex)
                 {
-                    Log.Warn($"Failed to load config for {moduleName}, using defaults: {ex.Message}");
+                    Logger.Warn($"Failed to load config for {moduleName}, using defaults: {ex.Message}");
                 }
             }
 
@@ -80,11 +81,11 @@ namespace NS_site27_api.Core
             {
                 _ = Directory.CreateDirectory(ConfigDir);
                 File.WriteAllText(path, Serializer.Serialize(defaultConfig));
-                Log.Info($"Created default config for module {moduleName} at {path}");
+                Logger.Info($"Created default config for module {moduleName} at {path}");
             }
             catch (Exception ex)
             {
-                Log.Error($"Failed to write default config for {moduleName}: {ex}");
+                Logger.Error($"Failed to write default config for {moduleName}: {ex}");
             }
 
             return defaultConfig;

@@ -1,5 +1,5 @@
 using CommandSystem;
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MySQL;
 using System;
@@ -20,8 +20,8 @@ namespace NS_site27_api.Modules.BanSystem
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            var runner = Player.Get(sender);
-            if (runner == null || runner.KickPower < 4)
+            Player runner = Player.Get(sender);
+            if (runner == null || runner.ReferenceHub.serverRoles.KickPower < 4)
             {
                 response = "You don't have permission.";
                 return false;
@@ -33,7 +33,7 @@ namespace NS_site27_api.Modules.BanSystem
                 return false;
             }
 
-            var targets = RAUtils.ProcessPlayerIdOrNamesList(arguments, 0, out string[] newargs);
+            List<ReferenceHub> targets = RAUtils.ProcessPlayerIdOrNamesList(arguments, 0, out string[] newargs);
             if (targets == null || targets.Count == 0)
             {
                 response = "Player not found.";
@@ -47,19 +47,19 @@ namespace NS_site27_api.Modules.BanSystem
             }
 
             string reason = newargs.Length > 1 ? newargs[1] : "No reason provided";
-            var sql = GetSQL();
+            MySQLConnect sql = GetSQL();
 
-            foreach (var target in targets)
+            foreach (ReferenceHub target in targets)
             {
-                var player = Player.Get(target);
+                Player player = Player.Get(target);
                 if (player == null)
                 {
                     continue;
                 }
 
                 DateTime endTime = DateTime.Now.AddMinutes(duration);
-                _ = sql?.InsertBanRecordAsync(player.UserId, player.Nickname, runner.UserId, runner.Nickname, reason, DateTime.Now, endTime, Exiled.API.Features.Server.Port.ToString());
-                player.Kick(reason, runner);
+                _ = sql?.InsertBanRecordAsync(player.UserId, player.Nickname, runner.UserId, runner.Nickname, reason, DateTime.Now, endTime, Server.Port.ToString());
+                player.Kick(runner,reason);
             }
 
             response = $"Banned {targets.Count} pass_player(s).";
@@ -81,14 +81,14 @@ namespace NS_site27_api.Modules.BanSystem
                     return false;
                 }
 
-                var sql = GetSQL();
+                MySQLConnect sql = GetSQL();
                 if (sql == null)
                 {
                     response = "Database not connected.";
                     return false;
                 }
 
-                var targets = RAUtils.ProcessPlayerIdOrNamesList(arguments, 0, out _);
+                List<ReferenceHub> targets = RAUtils.ProcessPlayerIdOrNamesList(arguments, 0, out _);
                 string userId = targets == null || targets.Count == 0 ? arguments.At(0) : targets[0].authManager.UserId;
                 GetBans(sender, sql, userId);
                 response = "please wait...";
@@ -97,7 +97,7 @@ namespace NS_site27_api.Modules.BanSystem
 
             private static async void GetBans(ICommandSender sender, MySQLConnect sql, string userId)
             {
-                var bans = await SqlQueryAllBan(sql, userId);
+                List<(string issuer_name, string issuer_userid, string name, string userid, string reason, DateTime start_time, DateTime end_time, string port)> bans = await SqlQueryAllBan(sql, userId);
 
                 string response;
                 if (bans.Count == 0)
@@ -108,7 +108,7 @@ namespace NS_site27_api.Modules.BanSystem
                 }
 
                 response = $"Ban records for {userId}:\n";
-                foreach (var (issuer_name, issuer_userid, name, userid, reason, start_time, end_time, port) in bans)
+                foreach ((string issuer_name, string issuer_userid, string name, string userid, string reason, DateTime start_time, DateTime end_time, string port) in bans)
                 {
                     response += $"- {name} banned by {issuer_name} ({start_time:yyyy-MM-dd} to {end_time:yyyy-MM-dd}): {reason}\n";
                 }

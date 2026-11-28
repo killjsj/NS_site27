@@ -1,4 +1,5 @@
-using Exiled.API.Features;
+using LabApi.Events.Handlers;
+using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.EventHandle.Handlers;
 using System.Collections.Generic;
@@ -30,32 +31,32 @@ namespace NS_site27_api.Modules.EventHandle
         public override void OnEnable()
         {
 
-            Exiled.Events.Handlers.Server.WaitingForPlayers += RoundEventHandler.OnWaitingForPlayers;
-            Exiled.Events.Handlers.Server.RoundStarted += RoundEventHandler.OnRoundStarted;
-            Exiled.Events.Handlers.Server.RespawningTeam += RoundEventHandler.OnRespawningTeam;
-            Exiled.Events.Handlers.Server.RoundEnded += RoundEventHandler.OnRoundEnded;
-            Exiled.Events.Handlers.Server.RestartingRound += RoundEventHandler.OnRestartingRound;
+            ServerEvents.WaitingForPlayers += RoundEventHandler.OnWaitingForPlayers;
+            ServerEvents.RoundStarted += RoundEventHandler.OnRoundStarted;
+            ServerEvents.WaveRespawning += RoundEventHandler.OnRespawningTeam;
+            ServerEvents.RoundEnded += RoundEventHandler.OnRoundEnded;
+            ServerEvents.RoundRestarted += RoundEventHandler.OnRestartingRound;
 
-            Exiled.Events.Handlers.Player.Verified += PlayerEventHandler.OnVerified;
-            Exiled.Events.Handlers.Player.Spawned += PlayerEventHandler.OnSpawned;
-            Exiled.Events.Handlers.Player.Escaping += PlayerEventHandler.OnEscaping;
-            Exiled.Events.Handlers.Player.Escaped += PlayerEventHandler.OnEscaped;
-            Exiled.Events.Handlers.Player.Left += PlayerEventHandler.OnPlayerLeave;
+            PlayerEvents.Joined += PlayerEventHandler.OnVerified;
+            PlayerEvents.Spawned += PlayerEventHandler.OnSpawned;
+            PlayerEvents.Escaping += PlayerEventHandler.OnEscaping;
+            PlayerEvents.Escaped += PlayerEventHandler.OnEscaped;
+            PlayerEvents.Left += PlayerEventHandler.OnPlayerLeave;
             Ins = this;
         }
 
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Server.WaitingForPlayers -= RoundEventHandler.OnWaitingForPlayers;
-            Exiled.Events.Handlers.Server.RoundStarted -= RoundEventHandler.OnRoundStarted;
-            Exiled.Events.Handlers.Server.RespawningTeam -= RoundEventHandler.OnRespawningTeam;
-            Exiled.Events.Handlers.Server.RoundEnded -= RoundEventHandler.OnRoundEnded;
-            Exiled.Events.Handlers.Server.RestartingRound -= RoundEventHandler.OnRestartingRound;
-            Exiled.Events.Handlers.Player.Verified -= PlayerEventHandler.OnVerified;
-            Exiled.Events.Handlers.Player.Spawned -= PlayerEventHandler.OnSpawned;
-            Exiled.Events.Handlers.Player.Escaping -= PlayerEventHandler.OnEscaping;
-            Exiled.Events.Handlers.Player.Escaped -= PlayerEventHandler.OnEscaped;
-            Exiled.Events.Handlers.Player.Left -= PlayerEventHandler.OnPlayerLeave;
+            ServerEvents.WaitingForPlayers -= RoundEventHandler.OnWaitingForPlayers;
+            ServerEvents.RoundStarted -= RoundEventHandler.OnRoundStarted;
+            ServerEvents.WaveRespawning -= RoundEventHandler.OnRespawningTeam;
+            ServerEvents.RoundEnded -= RoundEventHandler.OnRoundEnded;
+            ServerEvents.RoundRestarted -= RoundEventHandler.OnRestartingRound;
+            PlayerEvents.Joined -= PlayerEventHandler.OnVerified;
+            PlayerEvents.Spawned -= PlayerEventHandler.OnSpawned;
+            PlayerEvents.Escaping -= PlayerEventHandler.OnEscaping;
+            PlayerEvents.Escaped -= PlayerEventHandler.OnEscaped;
+            PlayerEvents.Left -= PlayerEventHandler.OnPlayerLeave;
 
             BroadcastHandler.Stop();
             CachedCards.Clear();

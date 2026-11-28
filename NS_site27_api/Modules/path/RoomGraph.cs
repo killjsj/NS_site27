@@ -1,11 +1,13 @@
-using Exiled.API.Features;
 using Interactables.Interobjects;
 using Interactables.Interobjects.DoorUtils;
+using LabApi.Features.Wrappers;
 using MapGeneration;
 using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using ElevatorDoor = Interactables.Interobjects.ElevatorDoor;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace FacilityNavigation
 {
@@ -168,13 +170,13 @@ namespace FacilityNavigation
                 }
             }
 
-            Log.Info($"[RoomGraph] rooms:{NodeList.Count} edges:{EdgeCount} " +
+            Logger.Info($"[RoomGraph] rooms:{NodeList.Count} edges:{EdgeCount} " +
                      $"(door:{doors} connector:{connectors} elevator:{elevators} transition:{transitions})");
 
             List<RoomNode> isolated = GetIsolatedNodes();
             if (isolated.Count > 0)
             {
-                Log.Warn($"[RoomGraph] isolated rooms ({isolated.Count}): {FormatPath(isolated)}");
+                Logger.Warn($"[RoomGraph] isolated rooms ({isolated.Count}): {FormatPath(isolated)}");
             }
         }
 
@@ -314,8 +316,8 @@ namespace FacilityNavigation
                 if (edge == null)
                 {
                     waypoints.Add(FindBoundaryPoint(
-                        path[i].Room?.Identifier,
-                        path[i + 1].Room?.Identifier));
+                        path[i].Room?.Base,
+                        path[i + 1].Room?.Base));
                     continue;
                 }
 
@@ -358,7 +360,7 @@ namespace FacilityNavigation
 
         private static RoomEdge GetBestEdgeBetween(RoomNode a, RoomNode b)
         {
-            RoomPair pair = new(a.Room?.Identifier, b.Room?.Identifier);
+            RoomPair pair = new(a.Room?.Base, b.Room?.Base);
 
             if (!EdgesByPair.TryGetValue(pair, out List<RoomEdge> list) || list.Count == 0)
             {
@@ -416,7 +418,7 @@ namespace FacilityNavigation
                     continue;
                 }
 
-                RoomEdgeType type = door is CheckpointDoor ? RoomEdgeType.Transition : RoomEdgeType.Door;
+                RoomEdgeType type = door is Interactables.Interobjects.CheckpointDoor ? RoomEdgeType.Transition : RoomEdgeType.Door;
 
                 if (!RegisterRoomsPair(door.Rooms, door, type, door.transform.position))
                 {

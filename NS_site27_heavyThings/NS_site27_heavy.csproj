@@ -129,6 +129,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="FastBattle\Globaldata.cs" />
     <Compile Include="heavy\Core\Configs\ModuleConfigManager.cs" />
     <Compile Include="heavy\Core\HeavyCorePlugin.cs" />
     <Compile Include="heavy\Module\TestWaveAndRole\MainItem.cs" />
@@ -156,7 +157,10 @@
       <Name>NS_site27_api</Name>
     </ProjectReference>
   </ItemGroup>
-  <ItemGroup />
+  <ItemGroup>
+    <Folder Include="FastBattle\GameplayChanges\" />
+    <Folder Include="FastBattle\RoleChanges\" />
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>
     <PostBuildEvent>copy /Y "$(TargetPath)" "C:\Users\kill\AppData\Roaming\EXILED\Plugins\"</PostBuildEvent>

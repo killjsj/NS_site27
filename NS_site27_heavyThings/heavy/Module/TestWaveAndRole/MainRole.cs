@@ -19,7 +19,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
         public override int MaxHealth { get; set; } = 100;
         public override string Name { get; set; } = "testing";
         public override string Description { get; set; } = "1";
-        public override string CustomInfo { get; set; } = "";
+        public override string CustomInfo { get; set; } = "what can i say";
         public override RoleTypeId Role { get; set; } = RoleTypeId.Tutorial;
         public static MainRole r;
         public override void Init()

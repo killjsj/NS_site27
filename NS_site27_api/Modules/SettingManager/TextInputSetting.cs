@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using global::UserSettings.ServerSpecific;
+using HarmonyLib;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using System;
@@ -69,7 +70,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public SSTextArea.FoldoutMode FoldoutMode
         {
             get => Base.Foldout;
-            set => Base.Foldout = value;
+            set => AccessTools.PropertySetter(typeof(SSTextArea), "Foldout").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -78,7 +79,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public TextAlignmentOptions Alignment
         {
             get => Base.AlignmentOptions;
-            set => Base.AlignmentOptions = value;
+            set => AccessTools.PropertySetter(typeof(SSTextArea), "AlignmentOptions").Invoke(Base, new object[] { value });
         }
 
         /// <summary>

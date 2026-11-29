@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using global::UserSettings.ServerSpecific;
+using HarmonyLib;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using System;
@@ -79,7 +80,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public bool IsSecond
         {
             get => Base.SyncIsB;
-            set => Base.SyncIsB = value;
+            set => AccessTools.PropertySetter(typeof(SSTwoButtonsSetting), "SyncIsB").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -88,7 +89,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public bool IsFirst
         {
             get => Base.SyncIsA;
-            set => Base.SyncIsB = !value;
+            set => AccessTools.PropertySetter(typeof(SSTwoButtonsSetting), "SyncIsB").Invoke(Base, new object[] { !value });
         }
 
         /// <summary>
@@ -97,7 +98,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public bool IsSecondDefault
         {
             get => Base.DefaultIsB;
-            set => Base.DefaultIsB = value;
+            set => AccessTools.PropertySetter(typeof(SSTwoButtonsSetting), "DefaultIsB").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -106,7 +107,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public string FirstOption
         {
             get => Base.OptionA;
-            set => Base.OptionA = value;
+            set => AccessTools.PropertySetter(typeof(SSTwoButtonsSetting), "OptionA").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -115,7 +116,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public string SecondOption
         {
             get => Base.OptionB;
-            set => Base.OptionB = value;
+            set => AccessTools.PropertySetter(typeof(SSTwoButtonsSetting), "OptionB").Invoke(Base, new object[] { value });
         }
 
         /// <summary>

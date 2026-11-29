@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UserSettings.ServerSpecific;
 namespace NS_site27_api.Modules.SettingManagement
 {
     public class SettingManager : ModuleBase<SettingManagerConfig>
@@ -19,6 +20,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public override void OnEnable()
         {
             LabApi.Events.Handlers.PlayerEvents.Left += OnPlayerLeft;
+            ServerSpecificSettingsSync.ServerOnSettingValueReceived += SettingBase.OnSettingUpdated;
             Instance = this;
         }
 
@@ -26,6 +28,7 @@ namespace NS_site27_api.Modules.SettingManagement
         {
             MenuCache.Clear();
             LabApi.Events.Handlers.PlayerEvents.Left -= OnPlayerLeft;
+            ServerSpecificSettingsSync.ServerOnSettingValueReceived -= SettingBase.OnSettingUpdated;
 
             PlayerMenuCache.Clear();
             Instance = null;

@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using global::UserSettings.ServerSpecific;
+using HarmonyLib;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using System;
@@ -74,7 +75,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public float MinimumValue
         {
             get => Base.MinValue;
-            set => Base.MinValue = value;
+            set => AccessTools.PropertySetter(typeof(SSSliderSetting), "MinValue").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -83,7 +84,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public float MaximumValue
         {
             get => Base.MaxValue;
-            set => Base.MaxValue = value;
+            set => AccessTools.PropertySetter(typeof(SSSliderSetting), "MaxValue").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -92,7 +93,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public float DefaultValue
         {
             get => Base.DefaultValue;
-            set => Base.DefaultValue = value;
+            set => AccessTools.PropertySetter(typeof(SSSliderSetting), "DefaultValue").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -101,7 +102,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public bool IsInteger
         {
             get => Base.Integer;
-            set => Base.Integer = value;
+            set => AccessTools.PropertySetter(typeof(SSSliderSetting), "Integer").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -120,7 +121,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public string StringFormat
         {
             get => Base.ValueToStringFormat;
-            set => Base.ValueToStringFormat = value;
+            set => AccessTools.PropertySetter(typeof(SSSliderSetting), "ValueToStringFormat").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -129,7 +130,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public string DisplayFormat
         {
             get => Base.FinalDisplayFormat;
-            set => Base.FinalDisplayFormat = value;
+            set => AccessTools.PropertySetter(typeof(SSSliderSetting), "FinalDisplayFormat").Invoke(Base, new object[] { value });
         }
 
         /// <inheritdoc/>

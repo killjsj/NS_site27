@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using global::UserSettings.ServerSpecific;
+using HarmonyLib;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using System;
@@ -77,7 +78,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public string PlaceHolder
         {
             get => Base.Placeholder;
-            set => Base.Placeholder = value;
+            set => AccessTools.PropertySetter(typeof(SSPlaintextSetting), "Placeholder").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -86,7 +87,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public TMP_InputField.ContentType ContentType
         {
             get => Base.ContentType;
-            set => Base.ContentType = value;
+            set => AccessTools.PropertySetter(typeof(SSPlaintextSetting), "ContentType").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -95,7 +96,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public int CharacterLimit
         {
             get => Base.CharacterLimit;
-            set => Base.CharacterLimit = value;
+            set => AccessTools.PropertySetter(typeof(SSPlaintextSetting), "CharacterLimit").Invoke(Base, new object[] { value });
         }
 
         /// <summary>

@@ -224,8 +224,6 @@
     <Compile Include="heavy\Core\HeavyCorePlugin.cs" />
     <Compile Include="heavy\Module\CustomRolePlus\CustomRolePlus.cs" />
     <Compile Include="heavy\Module\AirDropTestAnimWave\MainItem.cs" />
-    <Compile Include="heavy\Module\commanderBattle\BaseRole.cs" />
-    <Compile Include="heavy\Module\commanderBattle\Patch.cs" />
     <Compile Include="heavy\Module\dage\Abi.cs" />
     <Compile Include="heavy\Module\dage\AimOverride.cs" />
     <Compile Include="heavy\Module\dage\AimTargeting.cs" />

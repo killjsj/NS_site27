@@ -19,6 +19,7 @@ namespace NS_site27_api.Modules.Chat
 
         public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
+            // start define of VisualElement
             DisplayElement VisualElement = canvas.AddElement();
             VisualElement.BaseElement.name = "VisualElement";
             VisualElement.Position.Position = Position.Absolute;
@@ -28,20 +29,20 @@ namespace NS_site27_api.Modules.Chat
             VisualElement.Position.Left = 0f;
             VisualElement.Position.Right = 0f;
 
+            // start define of chat
             DisplayElement chat = VisualElement.AddElement();
             chat.BaseElement.name = "chat";
             chat.Flex.Grow = 1f;
             chat.Size.Width = Length.Percent(14.5f);
-            chat.Size.Height = Length.Percent(28f);
+            chat.Size.Height = Length.Percent(31f);
             chat.Position.Position = Position.Absolute;
-            chat.Position.Top = Length.Percent(15f);
-
+            chat.Position.Top = Length.Percent(5f);
+            // start define of ChatText
             DisplayText ChatText = chat.AddText("");
             ChatText.BaseElement.name = "ChatText";
             ChatText.Text.Font = FontType.LiberationSans;
             ChatText.Text.FontSize = 23f;
             ChatText.Text.Color = new Color(0.03529412f, 0.3176471f, 1f, 1f);
-
         }
 
         public override void Update(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)

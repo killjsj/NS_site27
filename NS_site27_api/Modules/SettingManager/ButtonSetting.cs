@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using global::UserSettings.ServerSpecific;
+using HarmonyLib;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using System;
@@ -64,7 +65,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public string Text
         {
             get => Base.ButtonText;
-            set => Base.ButtonText = value;
+            set => AccessTools.PropertySetter(typeof(SSButton), "ButtonText").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -73,7 +74,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public float HoldTime
         {
             get => Base.HoldTimeSeconds;
-            set => Base.HoldTimeSeconds = value;
+            set => AccessTools.PropertySetter(typeof(SSButton), "HoldTimeSeconds").Invoke(Base, new object[] { value });
         }
 
         /// <summary>

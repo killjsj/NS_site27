@@ -179,7 +179,7 @@ namespace NS_site27_api.Modules.FFSystem
     /// <summary>
     /// Patches <see cref="AttackerDamageHandler.ProcessDamage(ReferenceHub)"/> to allow or disallow friendly fire.
     /// </summary>
-    [HarmonyPatch(typeof(AttackerDamageHandler), nameof(AttackerDamageHandler.ProcessDamage))]
+    [HarmonyPatch(typeof(AttackerDamageHandler), "ProcessDamage")]
     internal static class ProcessDamagePatch
     {
         private static bool DisableSpawnProtect(ReferenceHub attacker, ReferenceHub target)
@@ -197,18 +197,7 @@ namespace NS_site27_api.Modules.FFSystem
                     __instance.Damage = 0f;
                     return false;
                 }
-                __instance.ForceFullFriendlyFire = true;
-                if (ply.networkIdentity.netId == __instance.Attacker.NetId || __instance.ForceFullFriendlyFire)
-                {
-                    if (!__instance.AllowSelfDamage && !__instance.ForceFullFriendlyFire)
-                    {
-                        __instance.Damage = 0f;
-                        return false;
-                    }
-                    if(ply.networkIdentity.netId == __instance.Attacker.NetId)
-                        __instance.IsSuicide = true;
-                    __instance.Damage *= ffMultiplier;
-                }
+                __instance.Damage *= ffMultiplier;
                 StatusEffectBase[] allEffects = ply.playerEffectsController.AllEffects;
                 for (int i = 0; i < allEffects.Length; i++)
                 {

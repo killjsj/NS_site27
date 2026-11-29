@@ -7,6 +7,7 @@ using NS_site27_api.Core;
 using NS_site27_api.Modules.FFSystem;
 using NS_site27_api.Modules.MessageModule;
 using PlayerRoles;
+using RemoteAdmin;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -49,11 +50,13 @@ namespace NS_site27_api.Modules.Duel
         private static void Bc(Player p, string msg, ushort dur)
         {
             p.AddHint("DuelModule", dur, x => new MsgUpdateResult() { Content = msg, Title = "决斗", NoticeCircleColor = Color.green });
+            p.SendConsoleMessage(msg);
         }
 
         public static IEnumerator<float> BattleLoop()
         {
-            while (Round.IsRoundStarted)
+            Log.Info("BattleLoop start");
+            while (!Round.IsRoundEnded)
             {
                 try
                 {
@@ -251,6 +254,14 @@ namespace NS_site27_api.Modules.Duel
                 BadgeCoroutines.Add(Timing.RunCoroutine(BadgeShowLoop(player)));
             }
         }
+        public static void OnRoundRestarted()
+        {
+            Cleanup();
+        }
+        public static void WaitingForPlayers()
+        {
+            DuelManager.BattleCoroutines.Add(CorePlugin.RunCoroutine(DuelManager.BattleLoop()));
+        }
     }
 
     public class DuelModule : ModuleBase<DuelConfig>
@@ -263,7 +274,8 @@ namespace NS_site27_api.Modules.Duel
             PlayerEvents.Left += DuelManager.OnLeft;
             PlayerEvents.ChangingRole += DuelManager.OnChangingRole;
             PlayerEvents.Joined += DuelManager.OnVerify;
-            DuelManager.BattleCoroutines.Add(CorePlugin.RunCoroutine(DuelManager.BattleLoop()));
+            ServerEvents.WaitingForPlayers += DuelManager.WaitingForPlayers;
+            ServerEvents.RoundRestarted += DuelManager.OnRoundRestarted;
         }
 
         public override void OnDisable()
@@ -272,7 +284,8 @@ namespace NS_site27_api.Modules.Duel
             PlayerEvents.Left -= DuelManager.OnLeft;
             PlayerEvents.ChangingRole -= DuelManager.OnChangingRole;
             PlayerEvents.Joined -= DuelManager.OnVerify;
-            DuelManager.Cleanup();
+            ServerEvents.WaitingForPlayers -= DuelManager.WaitingForPlayers;
+            ServerEvents.RoundRestarted -= DuelManager.OnRoundRestarted;
         }
     }
 
@@ -359,7 +372,7 @@ namespace NS_site27_api.Modules.Duel
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
             var player = Player.Get(sender);
-            if (player == null || player.ReferenceHub.serverRoles.KickPower < 4) { response = "权限不足"; return false; }
+            if (player == null || new PlayerCommandSender(player.ReferenceHub).KickPower < 4) { response = "权限不足"; return false; }
 
             List<ReferenceHub> list = RAUtils.ProcessPlayerIdOrNamesList(arguments, 0, out _);
             if (list == null || list.Count == 0) { response = "目标无效"; return false; }

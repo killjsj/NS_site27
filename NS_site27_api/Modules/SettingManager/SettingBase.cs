@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using global::UserSettings.ServerSpecific;
+using HarmonyLib;
 using LabApi.Features.Wrappers;
 using NorthwoodLib.Pools;
 using NS_site27_api.Core;
@@ -87,7 +88,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public int Id
         {
             get => Base.SettingId;
-            set => Base.SetId(value, string.Empty);
+            set => AccessTools.Method(typeof(ServerSpecificSettingBase), "SetId").Invoke(Base, new object[] { value, string.Empty });
         }
 
         /// <summary>
@@ -96,7 +97,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public string Label
         {
             get => Base.Label;
-            set => Base.Label = value;
+            set => AccessTools.PropertySetter(typeof(ServerSpecificSettingBase), "Label").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -105,7 +106,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public string HintDescription
         {
             get => Base.HintDescription;
-            set => Base.HintDescription = value;
+            set => AccessTools.PropertySetter(typeof(ServerSpecificSettingBase), "HintDescription").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -117,7 +118,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public bool IsServerOnly
         {
             get => Base.IsServerOnly;
-            set => Base.IsServerOnly = value;
+            set => AccessTools.PropertySetter(typeof(ServerSpecificSettingBase), "IsServerOnly").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -132,7 +133,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public byte CollectionId
         {
             get => Base.CollectionId;
-            set => Base.CollectionId = value;
+            set => AccessTools.PropertySetter(typeof(ServerSpecificSettingBase), "CollectionId").Invoke(Base, new object[] { value });
         }
 
         /// <summary>

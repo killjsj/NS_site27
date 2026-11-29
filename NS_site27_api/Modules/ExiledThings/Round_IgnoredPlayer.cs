@@ -175,7 +175,7 @@ namespace NS_site27_api.Modules.ExiledThings
                 int escapedClassD = newList.class_ds + RoundSummary.EscapedClassD;
                 int escapedScientists = newList.scientists + RoundSummary.EscapedScientists;
                 int flamingos = newList.flamingos;
-                RoundSummary.SurvivingSCPs = newList.scps_except_zombies;
+                AccessTools.Property(typeof(RoundSummary), "SurvivingSCPs")?.SetValue(null, newList.scps_except_zombies);
 
                 int activeTeams = 0;
                 if (foundation > 0) activeTeams++;
@@ -210,7 +210,7 @@ namespace NS_site27_api.Modules.ExiledThings
                 RoundSummary.RoundEnded onRoundEnded = AccessTools.Field(typeof(RoundSummary), "OnRoundEnded")?.GetValue(null) as RoundSummary.RoundEnded;
                 onRoundEnded?.Invoke(leadingTeam, newList);
 
-                FriendlyFireConfig.PauseDetector = true;
+                AccessTools.Field("FriendlyFireConfig:PauseDetector")?.SetValue(null, true);
                 string log = $"Round finished! Anomalies: {scps} | Chaos: {chaos} | Facility Forces: {foundation} | D escaped percentage: {classDEscapedRatio} | S escaped percentage: {scientistsEscapedRatio}.";
                 global::GameCore.Console.AddLog(log, Color.gray, false, ConsoleLogType.Log);
                 ServerLogs.AddLog(ServerLogs.Modules.GameLogic, log, ServerLogs.ServerLogType.GameEvent, false);
@@ -294,7 +294,7 @@ namespace NS_site27_api.Modules.ExiledThings
             exiledLastClassList?.SetValue(null, list);
         }
     }
-    [HarmonyPatch(typeof(LastHumanTracker), nameof(LastHumanTracker.TryGetLastTarget))]
+    [HarmonyPatch(typeof(LastHumanTracker), "TryGetLastTarget")]
     public class LastTarget
     {
         public static bool TryGetLastTarget_ff(out ReferenceHub lastTarget)

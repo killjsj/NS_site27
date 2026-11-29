@@ -3,6 +3,7 @@ using Exiled.API.Extensions;
 using Exiled.API.Features;
 using Exiled.API.Features.Roles;
 using MEC;
+using Mirror;
 using PlayerRoles;
 using PlayerRoles.FirstPersonControl;
 using PlayerRoles.PlayableScps;
@@ -329,7 +330,9 @@ null
                 }
                 yield return Timing.WaitForSeconds(tick);
             }
-            Zombie.Destroy();
+            Round.IgnoredPlayers.Remove(Zombie.ReferenceHub);
+            Player.Dictionary.Remove(Zombie.ReferenceHub.gameObject);
+            NetworkServer.Destroy(Zombie.ReferenceHub.gameObject);
         }
 
         public void LockTo(Player item)

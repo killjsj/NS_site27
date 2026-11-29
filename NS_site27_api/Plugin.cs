@@ -19,9 +19,9 @@ namespace NS_site27_api
         public override string Name => "NS_site27";
         public override string Description => "NS_site27 server API plugin";
         public override string Author => "killjsj";
-        public override Version RequiredApiVersion => new(1, 1, 7);
-        public override LoadPriority Priority => LoadPriority.Medium;
+        public override Version RequiredApiVersion => LabApi.Features.LabApiProperties.CurrentVersion;
 
+        public override LoadPriority Priority => LoadPriority.High;
         public static Plugin Instance { get; private set; }
         public MySQLConnect connect = new();
 

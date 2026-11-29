@@ -3,6 +3,7 @@ namespace NS_site27_api.Modules.PlayerManagement
     using CustomPlayerEffects;
     using DisplayKit;
     using DisplayKit.Elements;
+    using HarmonyLib;
     using LabApi.Features.Wrappers;
     using Mysqlx.Connection;
     using NS_site27_api.Core;
@@ -565,8 +566,8 @@ namespace NS_site27_api.Modules.PlayerManagement
                     {
                         var SubroutineModule = scp106.SubroutineModule;
                         if (SubroutineModule.TryGetSubroutine(out Scp106VigorAbilityBase scp106VigorAbilityBase)) {
-
-                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前体力:{scp106VigorAbilityBase.VigorAmount * 100:F0}%\n"; 
+                            var vm = AccessTools.PropertyGetter(typeof(Scp106VigorAbilityBase), "VigorAmount").Invoke(scp106VigorAbilityBase, null) as float?;
+                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前体力:{(vm ?? 1) * 100:F0}%\n"; 
                         }
 
                     }

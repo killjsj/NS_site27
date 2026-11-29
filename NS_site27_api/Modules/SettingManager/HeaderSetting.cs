@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using global::UserSettings.ServerSpecific;
+using HarmonyLib;
 using NS_site27_api.Core;
 using System;
 
@@ -27,8 +28,7 @@ namespace NS_site27_api.Modules.SettingManagement
             : this(new SSGroupHeader(name, paddling, hintDescription))
         {
             Base = (SSGroupHeader)base.Base;
-
-            Base.SetId(null, name);
+            AccessTools.Method(typeof(SSGroupHeader), "SetId").Invoke(Base, new object[] {null,name });
         }
 
         /// <summary>
@@ -41,9 +41,8 @@ namespace NS_site27_api.Modules.SettingManagement
         public HeaderSetting(int id, string name, string hintDescription = "", bool padding = false)
             : this(new SSGroupHeader(id, name, padding, hintDescription))
         {
-            Base = (SSGroupHeader)base.Base;
+            Base = (SSGroupHeader)base.Base; AccessTools.Method(typeof(SSGroupHeader), "SetId").Invoke(Base, new object[] { null, name });
 
-            Base.SetId(id, name);
         }
 
         /// <summary>
@@ -54,7 +53,7 @@ namespace NS_site27_api.Modules.SettingManagement
             : base(settingBase)
         {
             Base = settingBase;
-            Base.SetId(null, settingBase.Label);
+            AccessTools.Method(typeof(ServerSpecificSettingBase), "SetId").Invoke(Base, new object[] { null, settingBase.Label });
         }
 
         /// <inheritdoc/>
@@ -67,7 +66,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public bool ReducedPaddling
         {
             get => Base.ReducedPadding;
-            set => Base.ReducedPadding = value;
+            set => AccessTools.PropertySetter(typeof(SSGroupHeader), "ReducedPadding").Invoke(Base, new object[] { value });
         }
 
         /// <summary>

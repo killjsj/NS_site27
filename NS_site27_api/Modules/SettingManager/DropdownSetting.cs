@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using global::UserSettings.ServerSpecific;
+using HarmonyLib;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using System;
@@ -98,7 +99,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public IEnumerable<string> Options
         {
             get => Base.Options;
-            set => Base.Options = value.ToArray();
+            set => AccessTools.PropertySetter(typeof(SSDropdownSetting), "Options").Invoke(Base, new object[] { value.ToArray() });
         }
 
         /// <summary>
@@ -107,7 +108,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public int DefaultOptionIndex
         {
             get => Base.DefaultOptionIndex;
-            set => Base.DefaultOptionIndex = value;
+            set => AccessTools.PropertySetter(typeof(SSDropdownSetting), "DefaultOptionIndex").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -125,7 +126,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public SSDropdownSetting.DropdownEntryType DropdownType
         {
             get => Base.EntryType;
-            set => Base.EntryType = value;
+            set => AccessTools.PropertySetter(typeof(SSDropdownSetting), "EntryType").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -134,7 +135,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public int SelectedIndex
         {
             get => Base.SyncSelectionIndexRaw;
-            set => Base.SyncSelectionIndexRaw = value;
+            set => AccessTools.PropertySetter(typeof(SSDropdownSetting), "SyncSelectionIndexRaw").Invoke(Base, new object[] { value });
         }
 
         /// <summary>

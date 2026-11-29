@@ -27,23 +27,22 @@ namespace NS_site27_api.Modules.Admin
 
         public static void SentValidCommand(CommandExecutedEventArgs ev)
         {
-            if (!ev.ExecutedSuccessfully
-                || ev.CommandType != LabApi.Features.Enums.CommandType.RemoteAdmin)
+            if (ev.CommandType != LabApi.Features.Enums.CommandType.RemoteAdmin)
             {
                 return;
             }
 
             Player player = Player.Get(ev.Sender);
-            if (player == null || !player.RemoteAdminAccess)
+            if (player == null)
             {
                 return;
             }
 
-            _ = player.ReferenceHub.serverRoles.Group;
-            if (AdminAssignModule.CachedGroups.ContainsKey(player))
-            {
-                _ = AdminAssignModule.CachedGroups[player];
-            }
+            //_ = player.ReferenceHub.serverRoles.Group;
+            //if (AdminAssignModule.CachedGroups.ContainsKey(player))
+            //{
+            //    _ = AdminAssignModule.CachedGroups[player];
+            //}
 
             string query = ev.CommandName;
             if (ev.Arguments.Count > 0)

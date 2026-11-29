@@ -6,6 +6,7 @@
 // -----------------------------------------------------------------------
 
 using global::UserSettings.ServerSpecific;
+using HarmonyLib;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using System;
@@ -95,7 +96,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public bool PreventInteractionOnGUI
         {
             get => Base.PreventInteractionOnGUI;
-            set => Base.PreventInteractionOnGUI = value;
+            set => AccessTools.PropertySetter(typeof(SSKeybindSetting), "PreventInteractionOnGUI").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -104,7 +105,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public bool AllowSpectatorTrigger
         {
             get => Base.AllowSpectatorTrigger;
-            set => Base.AllowSpectatorTrigger = value;
+            set => AccessTools.PropertySetter(typeof(SSKeybindSetting), "AllowSpectatorTrigger").Invoke(Base, new object[] { value });
         }
 
         /// <summary>
@@ -113,7 +114,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public KeyCode KeyCode
         {
             get => Base.SuggestedKey;
-            set => Base.SuggestedKey = value;
+            set => AccessTools.PropertySetter(typeof(SSKeybindSetting), "SuggestedKey").Invoke(Base, new object[] { value });
         }
 
         /// <summary>

@@ -2,6 +2,7 @@ using CommandSystem;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MySQL;
+using RemoteAdmin;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -21,7 +22,7 @@ namespace NS_site27_api.Modules.BanSystem
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
             Player runner = Player.Get(sender);
-            if (runner == null || runner.ReferenceHub.serverRoles.KickPower < 4)
+            if (runner == null || new PlayerCommandSender(runner.ReferenceHub).KickPower < 4)
             {
                 response = "You don't have permission.";
                 return false;

@@ -4,6 +4,7 @@ using LabApi.Features.Console;
 using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MySQL;
+using RemoteAdmin;
 using System;
 using System.Collections.Generic;
 
@@ -67,7 +68,7 @@ namespace NS_site27_api.Modules.Admin
                                 if (
                                     //true||
                                     player.ReferenceHub.serverRoles.Group == null 
-                                    || (player.ReferenceHub.serverRoles.Group != null && player.ReferenceHub.serverRoles.KickPower < UserGroup.KickPower)
+                                    || (player.ReferenceHub.serverRoles.Group != null && new PlayerCommandSender(player.ReferenceHub).KickPower < UserGroup.KickPower)
                                     )
                                 {
                                     Logger.Info($"pass_player {player} set group:{UserGroup.Name} due AdminSystem");

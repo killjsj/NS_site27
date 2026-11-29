@@ -64,9 +64,10 @@ namespace NS_site27_api.Modules.Admin
                             if (UserGroup != null)
                             {
 
-                                if (true||
+                                if (
+                                    //true||
                                     player.ReferenceHub.serverRoles.Group == null 
-                                    //|| (player.ReferenceHub.serverRoles.Group != null && player.ReferenceHub.serverRoles.KickPower < UserGroup.KickPower)
+                                    || (player.ReferenceHub.serverRoles.Group != null && player.ReferenceHub.serverRoles.KickPower < UserGroup.KickPower)
                                     )
                                 {
                                     Logger.Info($"pass_player {player} set group:{UserGroup.Name} due AdminSystem");

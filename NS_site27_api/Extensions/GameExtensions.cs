@@ -28,7 +28,7 @@ namespace NS_site27_api.Extensions
                 return "未知房间";
             }
 
-            string zone = room.Zone != null ? room.Zone.ZoneToString() + " " : "";
+            string zone = room.Zone.ZoneToString() + " ";
             string name = zone;
 
             name += room.Name switch

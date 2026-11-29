@@ -31,7 +31,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 });
         public override bool OnTrigger()
         {
-            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
+            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 var o = Room.Get(raycast.point);
@@ -75,7 +75,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 });
         public override bool OnTrigger()
         {
-            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
+            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 var o = Room.Get(raycast.point);
@@ -119,7 +119,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 
         public override bool OnTrigger()
         {
-            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
+            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 if (raycast.collider.TryGetComponent<IDestructible>(out var destructible))
@@ -163,7 +163,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 
         bool ITiming.Done => true;
 
-        public override void OnCheck(Player player)
+        public override void OnCheck(LabApi.Features.Wrappers.Player player)
         {
             if (cd.IsReady)
             {

@@ -8,6 +8,7 @@ namespace NS_site27_api.Modules.PlayerManagement
     using NS_site27_api.Core;
     using NS_site27_api.Core.UI.DisplayKit;
     using NS_site27_api.Extensions;
+    using NS_site27_api.Modules.ExiledThings;
     using NS_site27_api.Modules.SpawnProtection;
     using PlayerRoles;
     using PlayerRoles.PlayableScps.Scp049;
@@ -509,7 +510,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                     v += $"<color=yellow>{PlayerHUDManager.dd}:dd数量</color>\n<color=#009900>{PlayerHUDManager.chaos}:混沌数量</color>";
                 }
             }
-            else if (player != null && player.IsSCP && !Round.IgnoredPlayers.Contains(player.ReferenceHub))
+            else if (player != null && player.IsSCP && !RoundEnd.IsIgnored(player.ReferenceHub))
             {
                 v += "<size=17><align=right>";
                 int ZombieCount = 0;

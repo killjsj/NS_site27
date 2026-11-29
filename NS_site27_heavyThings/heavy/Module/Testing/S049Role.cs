@@ -112,7 +112,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
                 zombies = new();
                 S049Role.pbz[player] = zombies;
             }
-            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
+            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 if (raycast.collider.TryGetComponent<IDestructible>(out var destructible))

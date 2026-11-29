@@ -34,7 +34,6 @@ namespace NS_site27_api.Modules.PlayerManagement
     {
         public override string ModuleName => "PlayerManagement";
 
-        [Obsolete]
         public override void OnEnable()
         {
 
@@ -68,7 +67,6 @@ namespace NS_site27_api.Modules.PlayerManagement
             }
         }
 
-        [Obsolete]
         public override void OnDisable()
         {
             PlayerEvents.ChangingRole -= OnChangingRole;
@@ -145,16 +143,15 @@ namespace NS_site27_api.Modules.PlayerManagement
             }
         }
 
-        [Obsolete]
         private void UsedItem(PlayerUsedItemEventArgs ev)
         {
             Player player = Player.Get(ev.Player.ReferenceHub);
-            if (player == null || ev.Item == null)
+            if (player == null || ev.UsableItem == null)
             {
                 return;
             }
 
-            switch (ev.Item.Type)
+            switch (ev.UsableItem.Type)
             {
                 case ItemType.SCP207:
                 case ItemType.SCP268:

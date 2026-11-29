@@ -26,7 +26,6 @@ using System.ComponentModel;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
-
 namespace NS_site27_api.Modules.CustomRolePlus
 {
     public class abilitiesLayer : DisplayLayer
@@ -168,12 +167,12 @@ namespace NS_site27_api.Modules.CustomRolePlus
         }
         public static void AddAbilityMessage(Player player)
         {
-            NS_site27_api.Core.Ex2Lab.Ex2LabPly(player).AddLayer("abilitiesShower");
+            LabApi.Features.Wrappers.Player.Get(player.ReferenceHub).AddLayer("abilitiesShower");
         }
 
         public static void RemoveAbilityMessage(Player player)
         {
-            NS_site27_api.Core.Ex2Lab.Ex2LabPly(player).RemoveLayer("abilitiesShower");
+            LabApi.Features.Wrappers.Player.Get(player.ReferenceHub).RemoveLayer("abilitiesShower");
         }
 
         private static bool HasVisibleAbilitiesOrItems(Player player)
@@ -768,7 +767,10 @@ namespace NS_site27_api.Modules.CustomRolePlus
         public static Dictionary<Player, List<(ushort, CustomItemPlus)>> PlayerItems = new();
         public static Dictionary<Item, CustomItemPlus> ItemMapping = new();
         public static Dictionary<ushort, CustomItemPlus> ItemMappingBySerial = new();
-        public static Dictionary<Player, PlayerAbilitySet> PlayerAbilities => PlayerAbilitySet.PlayerAbilities;
+        public static Dictionary<Player, PlayerAbilitySet> PlayerAbilities
+            => PlayerAbilitySet.PlayerAbilities.ToDictionary(
+                x => Player.Get(x.Key.ReferenceHub),
+                x => x.Value);
         public static Dictionary<ushort, List<ItemAbilityBase>> ItemAbilities => ItemAbilityBase.ItemABs;
 
         protected override void ShowPickedUpMessage(Player player) { }
@@ -1010,7 +1012,7 @@ namespace NS_site27_api.Modules.CustomRolePlus
                 }
 
                 bool available;
-                try { available = template.IsAvailable(player, item) && IsAvailable(player, item); }
+                try { available = template.IsAvailable(player, LabApi.Features.Wrappers.Item.Get(item.Base)) && IsAvailable(player, item); }
                 catch { available = true; }
                 if (!available)
                 {

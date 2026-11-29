@@ -32,7 +32,7 @@ namespace NS_site27_heavy.heavy.Module.Testing
             var np = Npc.Spawn($"dummy of {master.Nickname}", master.Role.Type, true, master.Position);
             _ = Timing.CallDelayed(0.5f, () =>
             {
-                _ = np.TryLookDirection(master.CameraTransform.forward);
+                _ = LabApi.Features.Wrappers.Player.Get(np.ReferenceHub).TryLookDirection(master.CameraTransform.forward);
                 np.ReferenceHub.serverRoles.NetworkHideFromPlayerList = true;
                 SpectatableVisibilityManager.SetHidden(np.ReferenceHub, true);
             });

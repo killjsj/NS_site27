@@ -34,8 +34,8 @@ namespace NS_site27_heavy.heavy.Module.Weapons
         public override string Description { get; set; } = "b";
         public override float Weight { get; set; } = 2f;
         public override SpawnProperties SpawnProperties { get; set; } = null;
-        public SettingBase settingL { get; private set; }
-        public SettingBase settingH { get; private set; }
+        public NS_site27_api.Modules.SettingManagement.SettingBase settingL { get; private set; }
+        public NS_site27_api.Modules.SettingManagement.SettingBase settingH { get; private set; }
         public DynamicHint hint = null;
         public Dictionary<Item, BHID_playerInfos> BHIDs = new();
         private readonly Dictionary<string, float> AudioLengths = new();

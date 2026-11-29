@@ -67,7 +67,6 @@ namespace NS_site27_api.Modules.PlayerManagement
         public static HashSet<Player> TalkTohumanScp = new();
         public static HashSet<ReferenceHub> Scp079AllowIntercom = new();
         public static Dictionary<Player, LabApi.Features.Wrappers.SpeakerToy> ScpToSpeaker = new();
-        private static readonly SpeakerToy _speakerPrefab;
         public static SettingBase VoiceSetting { get; private set; }
 
         public static void VoiceChatting(PlayerSendingVoiceMessageEventArgs ev)

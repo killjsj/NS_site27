@@ -18,7 +18,7 @@ using System.IO;
 using System.Reflection;
 using UnityEngine;
 using Utils.Networking;
-
+using Player = LabApi.Features.Wrappers.Player;
 namespace NS_site27_heavy.heavy.Module.dage
 {
     internal class DageAbi1 : PassAbility, IModule
@@ -32,36 +32,28 @@ namespace NS_site27_heavy.heavy.Module.dage
         public bool IsEnabled => true;
         public static List<ReferenceHub> vaild = new();
         public override float checktime => 0.005f;
-        public override void OnCheck(Player player)
+        public override void OnCheck(LabApi.Features.Wrappers.Player player)
         {
             if (!vaild.Contains(player.ReferenceHub))
             {
                 return;
             }
 
-            if (player.Role.Base is not IFpcRole)
+            if (player.RoleBase is not IFpcRole)
             {
                 return;
-            }
-            if (!LineXray.IsEnabled(player.ReferenceHub))
-            {
-                LineXray.Enable(player.ReferenceHub, 200);
             }
         }
         public void restart()
         {
             AimOverride.ClearAll();
         }
-        public override void Uninit(Player player)
+        public override void Uninit(LabApi.Features.Wrappers.Player player)
         {
             base.Uninit(player);
             _ = vaild.Remove(player.ReferenceHub);
-            if (LineXray.IsEnabled(player.ReferenceHub))
-            {
-                LineXray.Disable(player.ReferenceHub);
-            }
         }
-        public override void Init(Player player)
+        public override void Init(LabApi.Features.Wrappers.Player player)
         {
             vaild.Add(player.ReferenceHub);
             base.Init(player);
@@ -96,7 +88,7 @@ namespace NS_site27_heavy.heavy.Module.dage
             AimOverride.Set(hub, target);
 
             ev.Direction = (aimPoint - origin).normalized;
-            _ = ev.Player.TryLookAt(aimPoint);
+            _ = LabApi.Features.Wrappers.Player.Get(ev.Player.ReferenceHub)?.TryLookAt(aimPoint);
             DrawTracer(hub, origin, aimPoint);
 
         }
@@ -200,15 +192,15 @@ namespace NS_site27_heavy.heavy.Module.dage
         public override string Name => "它转起来了!";
 
         public override string Des => "";
-        public override void Init(Player player)
+        public override void Init(LabApi.Features.Wrappers.Player player)
         {
             FpcSpoofing.FakeYawSpinController.Start(player.ReferenceHub);
             base.Init(player);
         }
-        public override void OnCheck(Player player)
+        public override void OnCheck(LabApi.Features.Wrappers.Player player)
         {
         }
-        public override void Uninit(Player player)
+        public override void Uninit(LabApi.Features.Wrappers.Player player)
         {
             base.Uninit(player);
             FpcSpoofing.FakeYawSpinController.Stop(player.ReferenceHub);
@@ -230,7 +222,7 @@ namespace NS_site27_heavy.heavy.Module.dage
         public override bool OnTrigger()
         {
             if (ZhuXian.guas.Contains(player)) { return true; }
-            if (player.Role.Base is IFpcRole fpc)
+            if (player.RoleBase is IFpcRole fpc)
             {
                 if (fpc.FpcModule?.Motor?.JumpController != null)
                 {
@@ -246,7 +238,7 @@ namespace NS_site27_heavy.heavy.Module.dage
         public override float CoolDownRemaining { get => base.CoolDownRemaining; set => base.CoolDownRemaining = value; }
         public override AbilityBase Register(Player player)
         {
-            if (player.Role.Base is IFpcRole fpc)
+            if (player.RoleBase is IFpcRole fpc)
             {
                 fpc.FpcModule.FallDamageSettings.Enabled = false;
             }

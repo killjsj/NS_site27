@@ -21,7 +21,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using ButtonSetting = NS_site27_api.Modules.SettingManagement.ButtonSetting;
+using KeybindSetting = NS_site27_api.Modules.SettingManagement.KeybindSetting;
 using Object = UnityEngine.Object;
+using SettingBase = NS_site27_api.Modules.SettingManagement.SettingBase;
 namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
 {
     public class SpeedBuilditem : Core.ModuleBase<SBIConfig>
@@ -104,7 +107,7 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
                         {
                             if(player != null)
                             {
-                                var ray = new Ray(player.CameraTransform.position,player.CameraTransform.forward);
+                                var ray = new Ray(player.Camera.position,player.Camera.forward);
                                 if(Physics.Raycast(ray,out var hitInfo, 5f))
                                 {
                                     var b = hitInfo.collider.gameObject.GetComponent<bunker>();

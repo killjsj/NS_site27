@@ -92,9 +92,6 @@
     <Reference Include="Exiled.Permissions, Version=9.15.3.0, Culture=neutral, processorArchitecture=AMD64">
       <HintPath>..\packages\ExMod.Exiled.9.15.3\lib\net48\Exiled.Permissions.dll</HintPath>
     </Reference>
-    <Reference Include="HintServiceMeow-Exiled, Version=5.5.0.0, Culture=neutral, processorArchitecture=AMD64">
-      <HintPath>..\packages\HintServiceMeow-Exiled.5.5.0\lib\net48\HintServiceMeow-Exiled.dll</HintPath>
-    </Reference>
     <Reference Include="LabApi, Version=1.1.7.0, Culture=neutral, processorArchitecture=AMD64">
       <HintPath>..\packages\ExMod.Exiled.9.15.3\lib\net48\LabApi.dll</HintPath>
     </Reference>
@@ -135,7 +132,9 @@
     <Reference Include="NorthwoodLib, Version=1.4.0.0, Culture=neutral, processorArchitecture=MSIL">
       <HintPath>..\packages\ExMod.Exiled.9.15.3\lib\net48\NorthwoodLib.dll</HintPath>
     </Reference>
-    <Reference Include="Pooling, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null" />
+    <Reference Include="Pooling">
+      <HintPath>..\..\..\..\..\..\Program Files (x86)\Steam\steamapps\common\SCP Secret Laboratory Dedicated Server\SCPSL_Data\Managed\Pooling.dll</HintPath>
+    </Reference>
     <Reference Include="ProjectMER, Version=1.0.0.0, Culture=neutral, processorArchitecture=AMD64">
       <SpecificVersion>False</SpecificVersion>
       <HintPath>..\NS_site27_api\deps\ProjectMER.dll</HintPath>
@@ -222,6 +221,8 @@
   <ItemGroup>
     <Compile Include="heavy\Core\Configs\ModuleConfigManager.cs" />
     <Compile Include="heavy\Core\HeavyCorePlugin.cs" />
+    <Compile Include="heavy\Module\Abilities\AbilityBase.cs" />
+    <Compile Include="heavy\Module\Abilities\ItemAbilities.cs" />
     <Compile Include="heavy\Module\CustomRolePlus\CustomRolePlus.cs" />
     <Compile Include="heavy\Module\AirDropTestAnimWave\MainItem.cs" />
     <Compile Include="heavy\Module\dage\Abi.cs" />
@@ -231,6 +232,7 @@
     <Compile Include="heavy\Module\dage\ExactRayPatch.cs" />
     <Compile Include="heavy\Module\dage\LightningBolt.cs" />
     <Compile Include="heavy\Module\dage\ZhuXian.cs" />
+    <Compile Include="heavy\Module\Duel\DuelModule.cs" />
     <Compile Include="heavy\Module\FpcSpoofing\FakeFpcState.cs" />
     <Compile Include="heavy\Module\FpcSpoofing\FakeYawSpinController.cs" />
     <Compile Include="heavy\Module\FpcSpoofing\FpcSpoofer.cs" />

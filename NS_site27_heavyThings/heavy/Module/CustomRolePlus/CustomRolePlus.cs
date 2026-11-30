@@ -18,7 +18,7 @@ using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
-using NS_site27_api.Modules.Abilities;
+using NS_site27_heavy.Modules.Abilities;
 using PlayerStatsSystem;
 using System;
 using System.Collections.Generic;
@@ -1012,7 +1012,7 @@ namespace NS_site27_api.Modules.CustomRolePlus
                 }
 
                 bool available;
-                try { available = template.IsAvailable(player, LabApi.Features.Wrappers.Item.Get(item.Base)) && IsAvailable(player, item); }
+                try { available = template.IsAvailable(player, item) && IsAvailable(player, item); }
                 catch { available = true; }
                 if (!available)
                 {

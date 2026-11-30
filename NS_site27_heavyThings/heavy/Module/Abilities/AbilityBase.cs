@@ -1,5 +1,4 @@
-using LabApi.Features.Wrappers;
-
+using Exiled.API.Features;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.SettingManagement;
@@ -8,9 +7,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Logger = LabApi.Features.Console.Logger;
 using SettingBase = NS_site27_api.Modules.SettingManagement.SettingBase;
-namespace NS_site27_api.Modules.Abilities
+//using Player = Exiled
+namespace NS_site27_heavy.Modules.Abilities
 {
     public interface IRegisiterNeeded<T> where T : AbilityBase
     {
@@ -360,7 +359,7 @@ namespace NS_site27_api.Modules.Abilities
             while (true)
             {
                 try { OnCheck(pass_player); }
-                catch (Exception ex) { Logger.Warn($"PassAbility error: {ex}"); }
+                catch (Exception ex) { Log.Warn($"PassAbility error: {ex}"); }
                 yield return Timing.WaitForSeconds(checktime);
             }
         }
@@ -375,7 +374,7 @@ namespace NS_site27_api.Modules.Abilities
         public void InternalRegister(Player panel)
         {
             pass_player = panel;
-            Logger.Info($"InternalRegister {panel}");
+            Log.Info($"InternalRegister {panel}");
             if (!activeAbilities.ContainsKey(pass_player))
             {
                 activeAbilities.Add(pass_player, new List<PassAbility> { this });

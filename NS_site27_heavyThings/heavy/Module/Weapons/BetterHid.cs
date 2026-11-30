@@ -6,9 +6,6 @@ using Exiled.API.Features.Core.UserSettings;
 using Exiled.API.Features.Items;
 using Exiled.API.Features.Spawn;
 using Exiled.Events.EventArgs.Player;
-using HintServiceMeow.Core.Models.Arguments;
-using HintServiceMeow.Core.Models.Hints;
-using HintServiceMeow.UI.Utilities;
 using Interactables;
 using Interactables.Interobjects;
 using Interactables.Interobjects.DoorUtils;
@@ -36,7 +33,6 @@ namespace NS_site27_heavy.heavy.Module.Weapons
         public override SpawnProperties SpawnProperties { get; set; } = null;
         public NS_site27_api.Modules.SettingManagement.SettingBase settingL { get; private set; }
         public NS_site27_api.Modules.SettingManagement.SettingBase settingH { get; private set; }
-        public DynamicHint hint = null;
         public Dictionary<Item, BHID_playerInfos> BHIDs = new();
         private readonly Dictionary<string, float> AudioLengths = new();
         private void RegisterBHIDAudio(string id, string file)
@@ -55,36 +51,36 @@ namespace NS_site27_heavy.heavy.Module.Weapons
 
             AudioLengths[id] = GetAudioDuration(path);
         }
-        public string HintUpdater(AutoContentUpdateArg ev)
-        {
-            var re = "";
-            if (Player.TryGet(ev.PlayerDisplay.ReferenceHub, out var p))
-            {
-                if (!Check(p.CurrentItem))
-                {
-                    return re;
-                }
+        //public string HintUpdater(AutoContentUpdateArg ev)
+        //{
+        //    var re = "";
+        //    if (Player.TryGet(ev.PlayerDisplay.ReferenceHub, out var p))
+        //    {
+        //        if (!Check(p.CurrentItem))
+        //        {
+        //            return re;
+        //        }
 
-                var info = TryGetBHID_Info(p.CurrentItem);
-                if (info != null)
-                {
-                    re += $"{info.Status},Battery:{info.CurrentBattery / TotalDamage * 100:F1}({info.CurrentBattery:F1}/{TotalDamage})";
-                }
-            }
-            return re;
-        }
+        //        var info = TryGetBHID_Info(p.CurrentItem);
+        //        if (info != null)
+        //        {
+        //            re += $"{info.Status},Battery:{info.CurrentBattery / TotalDamage * 100:F1}({info.CurrentBattery:F1}/{TotalDamage})";
+        //        }
+        //    }
+        //    return re;
+        //}
 
         public override void Init()
         {
             base.Init();
-            hint = new()
-            {
-                AutoText = HintUpdater,
-                FontSize = 23,
-                RightBoundary = 0,
-                TargetX = 800,
-                TargetY = 800,
-            };
+            //hint = new()
+            //{
+            //    AutoText = HintUpdater,
+            //    FontSize = 23,
+            //    RightBoundary = 0,
+            //    TargetX = 800,
+            //    TargetY = 800,
+            //};
             RegisterBHIDAudio(
                 "BHID.WindupStart",
                 "WindupStart.wav"
@@ -134,15 +130,15 @@ namespace NS_site27_heavy.heavy.Module.Weapons
             {
                 SettingManager.Instance.UnregisterForPlayer(ev.Player, settingL);
                 SettingManager.Instance.UnregisterForPlayer(ev.Player, settingH);
-                var ui = PlayerUI.Get(player);
-                ui.PlayerDisplay.RemoveHint(hint);
+                //var ui = PlayerUI.Get(player);
+                //ui.PlayerDisplay.RemoveHint(hint);
             }
             if (Check(ev.Item))
             {
                 SettingManager.Instance.RegisterForPlayer(ev.Player, settingL);
                 SettingManager.Instance.RegisterForPlayer(ev.Player, settingH);
-                var ui = PlayerUI.Get(player);
-                ui.PlayerDisplay.AddHint(hint);
+                //var ui = PlayerUI.Get(player);
+                //ui.PlayerDisplay.AddHint(hint);
             }
         }
         private void InitSetting()

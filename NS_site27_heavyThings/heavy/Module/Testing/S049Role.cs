@@ -3,8 +3,8 @@ using Exiled.API.Features.Attributes;
 using Exiled.Events.EventArgs.Player;
 using MEC;
 using Next_generationSite_27.UnionP;
-using NS_site27_api.Modules.Abilities;
 using NS_site27_api.Modules.CustomRolePlus;
+using NS_site27_heavy.Modules.Abilities;
 using PlayerRoles;
 using System.Collections.Generic;
 using UnityEngine;
@@ -112,7 +112,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
                 zombies = new();
                 S049Role.pbz[player] = zombies;
             }
-            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
+            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 if (raycast.collider.TryGetComponent<IDestructible>(out var destructible))

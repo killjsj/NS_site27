@@ -30,7 +30,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
         public override WaveUIPosition WaveUIPosition { get; set; } = WaveUIPosition.Left;
         public override (bool success, string output) CheckWaveConditions(bool isDebug = false)
         {
-            return (true, "Only force");
+            return (false, "Only force");
         }
         private CoroutineHandle handle;
         public Action<SpecialWave, List<Player>> OnPlayDone;

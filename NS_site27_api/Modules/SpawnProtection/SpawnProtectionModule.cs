@@ -75,7 +75,7 @@ namespace NS_site27_api.Modules.SpawnProtection
         }
         private void Shot(PlayerShotWeaponEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null)
             {
                 return;
@@ -115,7 +115,7 @@ namespace NS_site27_api.Modules.SpawnProtection
 
         private void ChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             player?.DisableEffect<SpawnProtected>();
         }
     }

@@ -1,7 +1,9 @@
 using CommandSystem;
 using HarmonyLib;
+using InventorySystem.Items.Firearms.Modules.Scp127;
 using LabApi.Events.Handlers;
 using LabApi.Features.Console;
+using LabApi.Features.Wrappers;
 using LabApi.Loader.Features.Plugins.Enums;
 using NS_site27_api.Core;
 using NS_site27_api.Core.UI.DisplayKit;
@@ -118,6 +120,37 @@ namespace NS_site27_api
         }
     }
 
+    [CommandHandler(typeof(RemoteAdminCommandHandler))]
+    public class FuckItGetAllSCP127LinesCommand : ICommand
+    {
+        public string Command => "FIGA127";
+        public string[] Aliases => new[] { "" };
+        public string Description => ";";
+
+        public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
+        {
+            if(Player.TryGet(sender, out Player player) && Enum.TryParse(arguments.First(), out Scp127VoiceLinesTranslation line))
+            {
+                bool s = false;
+                foreach (var item in player.Items)
+                {
+                    if (item is Scp127Firearm scp127)
+                    {
+                        scp127.PlayVoiceline(line, Scp127VoiceTriggerBase.VoiceLinePriority.VeryHigh);
+                        s = true;
+                        break;
+                    }
+                }
+                if (!s)
+                {
+                    response = "You don't have SCP-127.";
+                    return false;
+                }
+            }
+            response = "Success.";
+            return true;
+        }
+    }
     [CommandHandler(typeof(RemoteAdminCommandHandler))]
     public class ReloadConfigCommand : ICommand
     {

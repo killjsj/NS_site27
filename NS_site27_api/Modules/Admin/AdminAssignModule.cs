@@ -33,7 +33,7 @@ namespace NS_site27_api.Modules.Admin
         {
             try
             {
-                Player player = Player.Get(ev.Player.ReferenceHub);
+                            Player player = ev.Player;
                 if (player == null)
                 {
                     return;

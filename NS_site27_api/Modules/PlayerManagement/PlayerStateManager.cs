@@ -45,7 +45,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         private static void OnInteractDoor(PlayerInteractingDoorEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             Door door = Door.Get(ev.Door.Base);
             if (player == null || door == null
                 || !(door.ExactState is 0 || door.ExactState is 1) || door.IsLocked)
@@ -72,7 +72,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player != null && _scp106Catchers.TryGetValue(player, out _))
             {
                 _ = _scp106Catchers.Remove(player);

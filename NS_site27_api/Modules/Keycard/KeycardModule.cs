@@ -53,7 +53,7 @@ namespace NS_site27_api.Modules._Keycard
         }
         private void OnVerified(PlayerJoinedEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null)
             {
                 return;
@@ -68,7 +68,7 @@ namespace NS_site27_api.Modules._Keycard
 
         private void OnChangedItem(PlayerChangedItemEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null || ev.NewItem == null)
             {
                 return;

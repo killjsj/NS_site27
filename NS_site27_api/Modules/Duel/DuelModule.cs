@@ -192,7 +192,7 @@ namespace NS_site27_api.Modules.Duel
 
         public static void OnDied(PlayerDyingEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             Player attacker = ev.Attacker == null ? null : Player.Get(ev.Attacker.ReferenceHub);
             if (!IsBattling || player == null || attacker == null)
             {
@@ -209,7 +209,7 @@ namespace NS_site27_api.Modules.Duel
 
         public static void OnLeft(PlayerLeftEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (!IsBattling || player == null)
             {
                 return;
@@ -229,7 +229,7 @@ namespace NS_site27_api.Modules.Duel
 
         public static void OnChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (!IsBattling || player == null)
             {
                 return;
@@ -248,7 +248,7 @@ namespace NS_site27_api.Modules.Duel
 
         public static void OnVerify(PlayerJoinedEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player != null && PlayerBadges.ContainsKey(player.UserId))
             {
                 BadgeCoroutines.Add(Timing.RunCoroutine(BadgeShowLoop(player)));

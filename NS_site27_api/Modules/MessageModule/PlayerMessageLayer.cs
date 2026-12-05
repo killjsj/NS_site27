@@ -49,7 +49,7 @@ namespace NS_site27_api.Modules.MessageModule
         {
             try
             {
-                Player player = Player.Get(ev.Player.ReferenceHub);
+                            Player player = ev.Player;
                 if (msgs.TryGetValue(player, out List<Msg> msg))
                 {
                     foreach (Msg item in msg.ToArray())
@@ -71,7 +71,7 @@ namespace NS_site27_api.Modules.MessageModule
         {
             try
             {
-                Player player = Player.Get(ev.Player.ReferenceHub);
+                            Player player = ev.Player;
                 ev.Player.AddLayer(this);
             }
             catch (Exception e)

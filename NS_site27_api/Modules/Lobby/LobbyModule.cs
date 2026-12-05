@@ -32,7 +32,7 @@ namespace NS_site27_api.Modules.Lobby
         }
         public void Verified(PlayerJoinedEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             player.ReferenceHub.roleManager.ServerSetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None, PlayerRoles.RoleSpawnFlags.All);
             player.AddLayer("PlayerCountLayer");
         }

@@ -36,6 +36,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         public override void OnEnable()
         {
+            PlayerEvents.Dying += Dying;
 
             PlayerEvents.ChangingRole += OnChangingRole;
             PlayerEvents.Joined += OnVerified;
@@ -55,20 +56,37 @@ namespace NS_site27_api.Modules.PlayerManagement
             PlayerEvents.UsedItem += UsedItem;
             Scp127TierManagerModule.ServerOnLevelledUp += Scp127TierManagerModule_ServerOnLevelledUp;
             PlayerHUDManager.Init();
-            StaticUnityMethods.OnUpdate += StaticUnityMethods_OnUpdate;
+            //StaticUnityMethods.OnUpdate += StaticUnityMethods_OnUpdate;
             _ = Timing.RunCoroutine(PlayerRefreshLoop());
         }
 
         private void StaticUnityMethods_OnUpdate()
         {
-            foreach (ReferenceHub item in ReferenceHub.AllHubs)
-            {
-                item.inventory.Network_syncMovementLimiter = 9999f;
-            }
+            //foreach (ReferenceHub item in ReferenceHub.AllHubs)
+            //{
+            //    item.inventory.Network_syncMovementLimiter = 9999f;
+            //}
         }
-
+        public void Dying(PlayerDyingEventArgs ev)
+        {
+            Player player = ev.Player;
+            try
+            {
+                if (player == null || !ev.IsAllowed)
+                {
+                    return;
+                }
+                foreach (var ammo in player.Ammo.Keys)
+                {
+                    player.Ammo[ammo] = 0;
+                }
+            }
+            catch (Exception e) { Logger.Warn($"Dying: {e}"); }
+        }
         public override void OnDisable()
         {
+            PlayerEvents.Dying -= Dying;
+
             PlayerEvents.ChangingRole -= OnChangingRole;
             PlayerEvents.DroppingAmmo -= DroppingAmmo;
             PlayerEvents.Joined -= OnVerified;
@@ -85,7 +103,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             Scp079Events.GainingExperience -= GainingExperience;
             Scp049Events.ResurrectedBody -= FinishingRecall;
             Scp127TierManagerModule.ServerOnLevelledUp -= Scp127TierManagerModule_ServerOnLevelledUp;
-            StaticUnityMethods.OnUpdate -= StaticUnityMethods_OnUpdate;
+            //StaticUnityMethods.OnUpdate -= StaticUnityMethods_OnUpdate;
 
             ServerEvents.GeneratorActivating -= OnGeneratorActivating;
 
@@ -97,18 +115,16 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         public void ChangedItem(PlayerChangedItemEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             try
             {
                 if (player == null)
                 {
                     return;
                 }
-                allItems ??= (ItemType[])Enum.GetValues(typeof(ItemType));
-                foreach (ItemType itemType in allItems)
+                if(ev.NewItem is FirearmItem fi)
                 {
-                    if (GetItemBase(itemType)?.Category != ItemCategory.Ammo) { continue; }
-                    player.Inventory.ServerSetAmmo(itemType, 200);
+                    player.SetAmmo(fi.AmmoType, 200);
                 }
             }
             catch (Exception e) { Logger.Warn($"[PM] ChangedItem: {e}"); }
@@ -127,8 +143,8 @@ namespace NS_site27_api.Modules.PlayerManagement
         //[Obsolete]
         public void Shot(PlayerShotWeaponEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
-            Item item = ev.FirearmItem == null ? null : Item.Get(ev.FirearmItem.Serial);
+                        Player player = ev.Player;
+            Item item = ev.FirearmItem == null ? null : ev.FirearmItem;
             if (player != null && item != null && item.Type != ItemType.ParticleDisruptor)
             {
                 player.SetAmmo(ev.FirearmItem.AmmoType, 120);
@@ -145,7 +161,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         private void UsedItem(PlayerUsedItemEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null || ev.UsableItem == null)
             {
                 return;
@@ -168,7 +184,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         private void FinishingRecall(Scp049ResurrectedBodyEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player != null)
             {
                 _ = PlayerDataManager.AddPoint(player, 1, AddPointReason.Scp049Revive);
@@ -176,7 +192,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         private void GainingExperience(Scp079GainingExperienceEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null)
             {
                 return;
@@ -204,7 +220,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         {
             try
             {
-                Player player = Player.Get(ev.Player.ReferenceHub);
+                            Player player = ev.Player;
                 if (player == null || player.IsDummy)
                 {
                     return;
@@ -228,7 +244,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         public static ItemType[] allItems = null;
         private void OnChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null)
             {
                 return;
@@ -251,7 +267,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         private void OnDied(PlayerDeathEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             Player attacker = ev.Attacker == null ? null : Player.Get(ev.Attacker.ReferenceHub);
             if (player == null)
             {
@@ -302,7 +318,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         private void OnEscaped(PlayerEscapedEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null)
             {
                 return;
@@ -316,7 +332,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         {
             try
             {
-                Player player = Player.Get(ev.Player.ReferenceHub);
+                            Player player = ev.Player;
                 MySQLConnect sql = SQL;
                 if (sql == null || player == null || player.IsDummy)
                 {

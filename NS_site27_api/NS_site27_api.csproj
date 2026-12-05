@@ -260,7 +260,6 @@
     <Compile Include="Modules\badge\BadgeAssignModule.cs" />
     <Compile Include="Modules\BanSystem\BanVeriferAndRAQuery.cs" />
     <Compile Include="Modules\Chat\ChatLayer.cs" />
-    <Compile Include="Modules\ExiledThings\FF.cs" />
     <Compile Include="Modules\ExiledThings\Round_IgnoredPlayer.cs" />
     <Compile Include="Modules\HarmonyPatches\Patches\CommandProcessorPatch.cs" />
     <Compile Include="Modules\HarmonyPatches\Patches\RefHubPatch.cs" />

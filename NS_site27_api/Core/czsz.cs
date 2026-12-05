@@ -161,7 +161,7 @@ namespace NS_site27_api.Core
         }
         public void Handlers_Player_Died(LabApi.Events.Arguments.PlayerEvents.PlayerDeathEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             bool IsAteam = ATeam.Contains(player);
             if (IsAteam)
             {

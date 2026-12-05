@@ -72,7 +72,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         public static void ChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null)
             {
                 return;
@@ -132,7 +132,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         private static void Died(PlayerDeathEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null)
             {
                 return;
@@ -147,7 +147,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         private static void Left(PlayerLeftEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player == null)
             {
                 return;
@@ -237,7 +237,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         public static void InteractingElevator(PlayerInteractingElevatorEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (ev.IsAllowed && ev.Elevator != null && player != null && ev.Elevator.IsReady)
             {
                 _ = ElevatorInteractions.RemoveAll(x => x.Interactor == player && (Time.time - x.InteractTime) < 0.3f);
@@ -247,7 +247,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         public static void ChangingKnobSetting(Scp914KnobChangingEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player != null)
             {
                 Scp914q.Enqueue((player, ev.KnobSetting, false));
@@ -256,7 +256,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         public static void Activating(Scp914ActivatingEventArgs ev)
         {
-            Player player = Player.Get(ev.Player.ReferenceHub);
+                        Player player = ev.Player;
             if (player != null)
             {
                 Scp914q.Enqueue((player, ev.KnobSetting, true));

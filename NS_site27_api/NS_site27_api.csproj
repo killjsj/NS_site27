@@ -253,8 +253,6 @@
     <Compile Include="Core\UI\DisplayKit\DisplayKitRunner.cs" />
     <Compile Include="Core\UI\DisplayKit\DisplayKitTempInterface.cs" />
     <Compile Include="Extensions\cameraExt.cs" />
-    <Compile Include="Modules\Abilities\AbilityBase.cs" />
-    <Compile Include="Modules\Abilities\ItemAbilities.cs" />
     <Compile Include="Modules\Admin\AdminLoggerModule.cs" />
     <Compile Include="Modules\Admin\AdminAssignModule.cs" />
     <Compile Include="Modules\badge\BadgeAssignModule.cs" />
@@ -303,7 +301,6 @@
     <Compile Include="Modules\Commands\CommandsModule.cs" />
     <Compile Include="Modules\Commands\VoteCommands.cs" />
     <Compile Include="Modules\Commands\VoteControlCommand.cs" />
-    <Compile Include="Modules\Duel\DuelModule.cs" />
     <Compile Include="Modules\LobbyMusic\Ave_Mujica.cs" />
     <Compile Include="Modules\Keycard\KeycardModule.cs" />
     <Compile Include="Modules\EventHandle\BroadcastAndRoundFFModule.cs" />

@@ -1,4 +1,5 @@
-using LabApi.Features.Wrappers;
+using Exiled.API.Features;
+using Exiled.API.Features.Items;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.SettingManagement;
@@ -7,7 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-namespace NS_site27_api.Modules.Abilities
+namespace NS_site27_heavy.Modules.Abilities
 {
     public abstract class ItemAbilityBase : AbilityBase
     {
@@ -102,7 +103,7 @@ namespace NS_site27_api.Modules.Abilities
 
     public abstract class ItemKeyAbility : ItemCoolDownAbility, IRegisiterNeeded<ItemAbilityBase>
     {
-        public SettingManagement.SettingBase setting = null;
+        public NS_site27_api.Modules.SettingManagement.SettingBase setting = null;
         public Player player;
         public abstract KeyCode KeyCode { get; }
         public static Dictionary<Player, List<ItemKeyAbility>> activeAbilities = new();

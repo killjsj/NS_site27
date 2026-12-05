@@ -6,7 +6,6 @@ using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.Admin;
-using NS_site27_api.Modules.Duel;
 using PlayerRoles.FirstPersonControl;
 using PlayerRoles.Spectating;
 using System;
@@ -111,6 +110,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 ScpStandHP[player] = (stopwatch, 0.0, player.Position);
             }
         }
+        public static Dictionary<string, string> IgnoredUpdatePlayers = new();
         public static void HandleBadgeSync(Player player, ReferenceHub hub)
         {
             if (hub == null)
@@ -129,7 +129,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            if (DuelManager.PlayerBadges.ContainsKey(player.UserId))
+            if (IgnoredUpdatePlayers.ContainsKey(player.UserId))
             {
                 return;
             }

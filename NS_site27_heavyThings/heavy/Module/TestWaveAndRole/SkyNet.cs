@@ -4,7 +4,7 @@ using DrawableLine;
 using Exiled.API.Enums;
 using Exiled.API.Features;
 using Exiled.API.Features.Doors;
-using NS_site27_api.Modules.Abilities;
+using NS_site27_heavy.Modules.Abilities;
 using PlayerRoles.Subroutines;
 using UnityEngine;
 using Utils.Networking;
@@ -31,7 +31,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 });
         public override bool OnTrigger()
         {
-            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
+            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 var o = Room.Get(raycast.point);
@@ -75,7 +75,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 });
         public override bool OnTrigger()
         {
-            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
+            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 var o = Room.Get(raycast.point);
@@ -119,7 +119,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 
         public override bool OnTrigger()
         {
-            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
+            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 if (raycast.collider.TryGetComponent<IDestructible>(out var destructible))
@@ -163,7 +163,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 
         bool ITiming.Done => true;
 
-        public override void OnCheck(LabApi.Features.Wrappers.Player player)
+        public override void OnCheck(Player player)
         {
             if (cd.IsReady)
             {

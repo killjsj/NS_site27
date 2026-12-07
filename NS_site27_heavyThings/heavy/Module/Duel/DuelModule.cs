@@ -153,7 +153,7 @@ namespace NS_site27_heavy.Modules.Duel
             try { winner.ClearItems(); loser.ClearItems(); } catch { }
             try { winner.Role.Set(RoleTypeId.Spectator); loser.Role.Set(RoleTypeId.Spectator); } catch { }
             try { _ = winner.TryRemoveFriendlyFire(RoleTypeId.Tutorial); _ = loser.TryRemoveFriendlyFire(RoleTypeId.Tutorial); } catch { }
-            BadgeCoroutines.Add(Timing.RunCoroutine(BadgeShowLoop(loser)));
+            BadgeCoroutines.Add(CorePlugin.RunCoroutine(BadgeShowLoop(loser)));
         }
 
         public static string DuelBadgeGen(Player winner, bool html = true)
@@ -167,6 +167,7 @@ namespace NS_site27_heavy.Modules.Duel
             {
                 yield break;
             }
+            NS_site27_api.Modules.PlayerManagement.PlayerStateManager.IgnoredUpdatePlayers.Add(player.UserId);
 
             if (PlayerBadges.TryGetValue(player.UserId, out string badgeText))
             {
@@ -178,7 +179,7 @@ namespace NS_site27_heavy.Modules.Duel
                 {
                     if (!(player.ReferenceHub?.serverRoles?.Network_myText ?? "").Contains(badgeText))
                     {
-                        try { player.ReferenceHub.serverRoles.SetText(badgeText); player.ReferenceHub.serverRoles.Network_myText = badgeText; player.ReferenceHub.serverRoles.SetColor("yellow"); player.ReferenceHub.serverRoles.Network_myColor = "yellow"; } catch { }
+                        try { player.ReferenceHub.serverRoles.SetText(badgeText); player.ReferenceHub.serverRoles.Network_myText = badgeText; } catch { }
                     }
                 }
                 else
@@ -188,6 +189,7 @@ namespace NS_site27_heavy.Modules.Duel
                 }
                 yield return Timing.WaitForSeconds(2f);
             }
+            NS_site27_api.Modules.PlayerManagement.PlayerStateManager.IgnoredUpdatePlayers.Remove(player.UserId);
         }
 
         public static void OnDied(DyingEventArgs ev)

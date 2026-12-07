@@ -1,4 +1,5 @@
 using Interactables.Interobjects.DoorUtils;
+using InventorySystem.Items.Firearms.Modules;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using LabApi.Features.Extensions;
@@ -110,7 +111,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 ScpStandHP[player] = (stopwatch, 0.0, player.Position);
             }
         }
-        public static Dictionary<string, string> IgnoredUpdatePlayers = new();
+        public static HashSet<string> IgnoredUpdatePlayers = new();
         public static void HandleBadgeSync(Player player, ReferenceHub hub)
         {
             if (hub == null)
@@ -129,7 +130,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            if (IgnoredUpdatePlayers.ContainsKey(player.UserId))
+            if (IgnoredUpdatePlayers.Contains(player.UserId))
             {
                 return;
             }
@@ -147,21 +148,14 @@ namespace NS_site27_api.Modules.PlayerManagement
             {
                 player.ReferenceHub.serverRoles.Network_myText = text;
             }
-
-            if (badgeData.color != null && badgeData.color.Contains("rainbow"))
+            var runColor = badgeData.color == null ? new List<string> { "yellow" } : (badgeData.color.Contains("rainbow") ? colors : badgeData.color);
+            if (!rainbowC.ContainsKey(player))
             {
-                if (!rainbowC.ContainsKey(player))
-                {
-                    rainbowC[player] = Timing.RunCoroutine(RainbowTimeCoroutine(player, colors));
-                }
-                else if (!rainbowC[player].IsRunning)
-                {
-                    rainbowC[player] = Timing.RunCoroutine(RainbowTimeCoroutine(player, colors));
-                }
+                rainbowC[player] = CorePlugin.RunCoroutine(RainbowTimeCoroutine(player, runColor));
             }
-            else
+            else if (!rainbowC[player].IsRunning)
             {
-                rainbowC[player] = Timing.RunCoroutine(RainbowTimeCoroutine(player, badgeData.color));
+                rainbowC[player] = CorePlugin.RunCoroutine(RainbowTimeCoroutine(player, runColor));
             }
         }
         public static IEnumerator<float> RainbowTimeCoroutine(Player player, List<string> colorsList)

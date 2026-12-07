@@ -76,7 +76,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 {
                     return;
                 }
-                foreach (var ammo in player.Ammo.Keys)
+                foreach (var ammo in player.Ammo.Keys.ToList())
                 {
                     player.Ammo[ammo] = 0;
                 }
@@ -122,9 +122,9 @@ namespace NS_site27_api.Modules.PlayerManagement
                 {
                     return;
                 }
-                if(ev.NewItem is FirearmItem fi)
+                if (ev.NewItem is FirearmItem Fi && Fi.AmmoType != ItemType.None && Fi.AmmoType != ItemType.ParticleDisruptor && Fi.AmmoType != ItemType.GunSCP127)
                 {
-                    player.SetAmmo(fi.AmmoType, 200);
+                    player.SetAmmo(Fi.AmmoType, 200);
                 }
             }
             catch (Exception e) { Logger.Warn($"[PM] ChangedItem: {e}"); }
@@ -145,7 +145,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         {
                         Player player = ev.Player;
             Item item = ev.FirearmItem == null ? null : ev.FirearmItem;
-            if (player != null && item != null && item.Type != ItemType.ParticleDisruptor)
+            if (ev.FirearmItem is FirearmItem Fi && Fi.AmmoType != ItemType.None && Fi.AmmoType != ItemType.ParticleDisruptor && Fi.AmmoType != ItemType.GunSCP127)
             {
                 player.SetAmmo(ev.FirearmItem.AmmoType, 120);
             }

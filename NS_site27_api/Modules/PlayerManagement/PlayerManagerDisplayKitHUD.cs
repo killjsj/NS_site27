@@ -3,7 +3,9 @@ namespace NS_site27_api.Modules.PlayerManagement
     using CustomPlayerEffects;
     using DisplayKit;
     using DisplayKit.Elements;
+    using DisplayKit.Interfaces;
     using HarmonyLib;
+    using InventorySystem.Items;
     using LabApi.Features.Wrappers;
     using Mysqlx.Connection;
     using NS_site27_api.Core;

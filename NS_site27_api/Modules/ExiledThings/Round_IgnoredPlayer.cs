@@ -9,7 +9,7 @@ using MEC;
 using Mirror;
 using NS_site27_api.Core;
 using PlayerRoles;
-using PlayerRoles.PlayableScps.HumanTracker;
+using PlayerRoles.PlayableScps.Trackers;
 using RoundRestarting;
 using System;
 using System.Collections.Generic;

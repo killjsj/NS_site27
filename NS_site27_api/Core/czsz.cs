@@ -3,6 +3,8 @@ using AutoEvent.API.Enums;
 using AutoEvent.Interfaces;
 using DisplayKit;
 using DisplayKit.Elements;
+using DisplayKit.Interfaces;
+using InventorySystem.Items;
 using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
@@ -601,21 +603,21 @@ namespace NS_site27_api.Core
             ALoadouts = new List<Loadout>
         {
             new() {
-                Roles = new Dictionary<RoleTypeId, int>
-                {
-                    { RoleTypeId.NtfCaptain, 300 }
-                },
-                Items = new List<ItemType>
-                {
-                    ItemType.Jailbird,
-                    ItemType.ParticleDisruptor,
-                    ItemType.GunFRMG0,
-                    ItemType.GrenadeHE,
-                    ItemType.GrenadeHE,
-                    ItemType.GrenadeFlash,
-                    ItemType.ArmorCombat,
-                    ItemType.Medkit
-                },
+                //Roles = new Dictionary<RoleTypeId, int>
+                //{
+                //    { RoleTypeId.NtfCaptain, 300 }
+                //},
+                //Items = new List<ItemType>
+                //{
+                //    ItemType.Jailbird,
+                //    ItemType.ParticleDisruptor,
+                //    ItemType.GunFRMG0,
+                //    ItemType.GrenadeHE,
+                //    ItemType.GrenadeHE,
+                //    ItemType.GrenadeFlash,
+                //    ItemType.ArmorCombat,
+                //    ItemType.Medkit
+                //},
                 Effects = new List<EffectData>
                 {
                     new() { Type = "FogControl", Intensity = 1 },                       new() { Type = "Scp207", Intensity = 1 },
@@ -636,22 +638,22 @@ namespace NS_site27_api.Core
             BLoadouts = new List<Loadout>
         {
             new() {
-                Roles = new Dictionary<RoleTypeId, int>
-                {
-                    { RoleTypeId.ClassD, 300 }
-                },
-                Items = new List<ItemType>
-                {
-                    ItemType.Jailbird,
-                    ItemType.ParticleDisruptor,
-                    ItemType.GunFRMG0,
-                    ItemType.GrenadeHE,
-                    ItemType.GrenadeHE,
-                    ItemType.GrenadeFlash,
-                    ItemType.ArmorCombat,
-                    ItemType.Medkit
+                //Roles = new Dictionary<RoleTypeId, int>
+                //{
+                //    { RoleTypeId.ClassD, 300 }
+                //},
+                //Items = new List<ItemType>
+                //{
+                //    ItemType.Jailbird,
+                //    ItemType.ParticleDisruptor,
+                //    ItemType.GunFRMG0,
+                //    ItemType.GrenadeHE,
+                //    ItemType.GrenadeHE,
+                //    ItemType.GrenadeFlash,
+                //    ItemType.ArmorCombat,
+                //    ItemType.Medkit
 
-                },
+                //},
                 Effects = new List<EffectData>
                 {
                     new() { Type = "FogControl", Intensity = 1 },                       new() { Type = "Scp207", Intensity = 1 },

@@ -492,9 +492,9 @@ namespace FacilityNavigation
                 return id;
             }
 
-            if (door.Chamber != null && door.Chamber.CurrentRoom != null)
+            if (door.Chamber != null && door.Chamber.TryGetCurrentRoom(out RoomIdentifier chamberRoom))
             {
-                return door.Chamber.CurrentRoom;
+                return chamberRoom;
             }
 
             Vector3 origin = door.transform.position;

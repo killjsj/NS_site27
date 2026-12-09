@@ -119,9 +119,13 @@ namespace NS_site27_api.Modules.PlayerManagement
                 {
                     if (ev.Player.ReferenceHub.roleManager.CurrentRole is Scp079Role s079)
                     {
-                        _ = s079.CurrentCamera?.Room.Name == MapGeneration.RoomName.EzIntercom && (s079?.CurrentCamera?.Label?.ToLower().Contains("panel") ?? false)
+                        if (s079.CurrentCameraSync.TryGetCurrentCamera(out var cc))
+                        {
+                            _ = cc.Room.Name == MapGeneration.RoomName.EzIntercom && (cc?.Label?.ToLower().Contains("panel") ?? false)
                             ? Scp079AllowIntercom.Add(ev.Player.ReferenceHub)
                             : Scp079AllowIntercom.Remove(ev.Player.ReferenceHub);
+                        }
+                        
                     }
                 }
             }

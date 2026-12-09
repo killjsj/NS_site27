@@ -1,6 +1,7 @@
 using HarmonyLib;
 using InventorySystem;
 using InventorySystem.Configs;
+using InventorySystem.Items;
 using InventorySystem.Items.Armor;
 using InventorySystem.Items.Usables;
 using System.Collections.Generic;

@@ -20,6 +20,8 @@ namespace NS_site27_api.Modules.PlayerManagement
     using PlayerRoles.PlayableScps.Scp106;
     using PlayerRoles.PlayableScps.Scp173;
     using PlayerRoles.PlayableScps.Scp3114;
+    using PlayerRoles.PlayableScps.Scp953;
+    using PlayerRoles.PlayableScps.Scp953.Disguises;
     using PlayerRoles.Spectating;
     using Respawning;
     using Respawning.Waves;
@@ -494,6 +496,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 RoleTypeId.Scp173 => "173",
                 RoleTypeId.Scp3114 => "3114",
                 RoleTypeId.Scp939 => "939",
+                RoleTypeId.Scp953 => "953",
                 _ => "???"
             };
         }
@@ -575,9 +578,25 @@ namespace NS_site27_api.Modules.PlayerManagement
                     }
                     else if (item.RoleBase is Scp173Role scp173)
                     {
-                        if(scp173.SubroutineModule.TryGetSubroutine(out Scp173ObserversTracker ob) && scp173.SubroutineModule.TryGetSubroutine(out Scp173BreakneckSpeedsAbility bs))
+                        if (scp173.SubroutineModule.TryGetSubroutine(out Scp173ObserversTracker ob) && scp173.SubroutineModule.TryGetSubroutine(out Scp173BreakneckSpeedsAbility bs))
                         {
                             v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(bs.IsActive ? "超速移动中" : "")}{(ob.IsObserved ? " <color=red>!! 被观察 !!" : "")}\n";
+                        }
+                    }
+                    else if (item.RoleBase is Scp953Role scp953)
+                    {
+                        if (scp953.SubroutineModule.TryGetSubroutine(out Scp953EssenceController ec))
+                        {
+                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>精华:{(ec.Essence.NormalizedValue * 100):F0}% ";
+                            if(scp953.CurDisguiseProcess.Target is Scp953RoleDisguise rf)
+                            {
+                                v += $"<color=#00FFFF>伪装 {rf.TargetRole.RoleToString()}({rf.DisplayName.Take(6)}...) 中</color> ";
+                            }
+                            if (scp953.CurDisguiseProcess.InProgress)
+                            {
+                                v += $"<color=red>! 伪装中 !</color>";
+                            }
+                            v += "\n";
                         }
                     }
                     else if (item.RoleBase is Scp049Role scp049)

@@ -83,7 +83,6 @@ namespace NS_site27_api.Modules.MessageModule
         public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
             DisplayElement Container = canvas.AddElement();
-            Container.BaseElement.name = "Container";
             Container.Position.Position = Position.Absolute;
             Container.Position.Right = Length.Percent(0f);
             Container.Position.Bottom = Length.Percent(14f);
@@ -96,14 +95,12 @@ namespace NS_site27_api.Modules.MessageModule
             Container.Align.AlignContent = Align.FlexEnd;
             Container.Align.AlignSelf = Align.Center;
             Container.Align.JustifyContent = Justify.FlexEnd;
-
-            canvas.SortOrder = 255;
         }
 
         public static DisplayElement CreateMsgNode(DisplayElement Container)
         {
+            // start define of MsgOutSide
             DisplayElement MsgOutSide = Container.AddElement();
-            MsgOutSide.BaseElement.name = "MsgOutSide";
             MsgOutSide.Flex.Grow = 0f;
             MsgOutSide.Background.Color = new Color(0f, 0f, 0f, 0.671f);
             MsgOutSide.Border.BottomLeftRadius = Length.Percent(8f);
@@ -119,7 +116,6 @@ namespace NS_site27_api.Modules.MessageModule
             MsgOutSide.Position.Top = Length.Percent(0f);
 
             DisplayElement color = MsgOutSide.AddElement();
-            color.BaseElement.name = "color";
             color.Flex.Grow = 1f;
             color.Position.Position = Position.Relative;
             color.Position.Top = Length.Percent(7f);
@@ -142,7 +138,6 @@ namespace NS_site27_api.Modules.MessageModule
             color.Size.MaxHeight = Length.Percent(18f);
 
             DisplayText MsgText = MsgOutSide.AddText("");
-            MsgText.BaseElement.name = "MsgText";
             MsgText.Spacing.PaddingTop = 0f;
             MsgText.Spacing.PaddingRight = 0f;
             MsgText.Spacing.PaddingBottom = 0f;
@@ -156,13 +151,11 @@ namespace NS_site27_api.Modules.MessageModule
             MsgText.Text.Wrap = WhiteSpace.Normal;
 
             DisplayText title = MsgOutSide.AddText("");
-            title.BaseElement.name = "title";
             title.Position.Position = Position.Relative;
             title.Position.Left = Length.Percent(16f);
             title.Text.Color = new Color(0f, 1f, 0.7960784f, 1f);
             title.Position.Top = -20f;
             title.Size.MaxWidth = Length.Percent(84f);
-
             return MsgOutSide;
         }
         private static IEnumerator<float> SlideIn(DisplayElement element, float duration = 0.75f, float startX = 220)
@@ -303,36 +296,21 @@ namespace NS_site27_api.Modules.MessageModule
             }
             m.MsgOutSide = CreateMsgNode(container);
             MsgUpdateResult re = m.Updater?.Invoke(player);
-            foreach (IDisplayElement item in m.MsgOutSide.Children)
+            m.MsgNoticeCircle = m.MsgOutSide.Children.OfType<DisplayElement>().FirstOrDefault();
+            List<DisplayText> texts = m.MsgOutSide.Children.OfType<DisplayText>().ToList();
+            m.MsgText = texts.FirstOrDefault();
+            m.MsgTitle = texts.Skip(1).FirstOrDefault();
+            if (m.MsgText != null)
             {
-                if (Enum.TryParse<PlayerMessageArea>(item.BaseElement.name, true, out PlayerMessageArea result))
-                {
-                    if (item is DisplayText t)
-                    {
-                        switch (result)
-                        {
-                            case PlayerMessageArea.MsgText:
-                                m.MsgText = t;
-                                t.Content = $"[{m.startTime + m.lifetime - Time.time:F0}]" + re.Content;
-                                break;
-                            case PlayerMessageArea.title:
-                                m.MsgTitle = t;
-                                t.Content = re.Title;
-                                break;
-                        }
-                    }
-                    else if (item is DisplayElement e)
-                    {
-                        switch (result)
-                        {
-                            case PlayerMessageArea.color:
-                                m.MsgNoticeCircle = e;
-                                e.Background.Color = re.NoticeCircleColor;
-                                break;
-                        }
-                    }
-                    break;
-                }
+                m.MsgText.Content = $"[{m.startTime + m.lifetime - Time.time:F0}]" + re.Content;
+            }
+            if (m.MsgTitle != null)
+            {
+                m.MsgTitle.Content = re.Title;
+            }
+            if (m.MsgNoticeCircle != null)
+            {
+                m.MsgNoticeCircle.Background.Color = re.NoticeCircleColor;
             }
             m.startTime = Time.time;
             m.lifetime = args.lifetime;
@@ -346,67 +324,54 @@ namespace NS_site27_api.Modules.MessageModule
             Player player = Player.Get(target.ReferenceHub);
             try
             {
-                foreach (IDisplayElement child in canvas.Children)
+                DisplayElement container = canvas.Children.OfType<DisplayElement>().FirstOrDefault();
+                if (container == null || !msgs.TryGetValue(player, out List<Msg> msg))
                 {
-                    if (child.BaseElement.name == "Container" && child is DisplayElement container)
+                    return;
+                }
+
+                while (msg.Count >= 6)
+                {
+                    RemoveMsg(player, msg[0]);
+                }
+                if (msgQueues.TryGetValue(player, out PriorityQueue<MsgArgs, int> re))
+                {
+                    while (msg.Count < 6 && re.TryDequeue(out MsgArgs arg, out _))
                     {
-                        if (msgs.TryGetValue(player, out List<Msg> msg))
+                        internalAddMsg(container, player, arg);
+                    }
+                }
+
+                for (int i = msg.Count - 1; i >= 0; i--)
+                {
+                    Msg item = msg[i];
+                    try
+                    {
+                        MsgUpdateResult msgUpdateResult = item.Updater?.Invoke(player);
+                        string content = $"[{item.startTime + item.lifetime - Time.time:F0}]" + msgUpdateResult.Content;
+                        if (item.MsgText != null && content != item.MsgText.Content)
                         {
-                            while (msg.Count >= 6)
-                            {
-                                RemoveMsg(player, msg[0]);
-                            }
-                            if (msgQueues.TryGetValue(player, out PriorityQueue<MsgArgs, int> re))
-                            {
-                                while (msg.Count < 6 && re.TryDequeue(out MsgArgs arg, out _))
-                                {
-                                    internalAddMsg(container, player, arg);
-                                }
-                            }
-                            string res = "";
-                            for (int i = msg.Count - 1; i >= 0; i--)
-                            {
-                                Msg item = msg[i];
-                                res = "";
-                                try
-                                {
-                                    MsgUpdateResult msgUpdateResult = item.Updater?.Invoke(player);
-                                    res = $"[{item.startTime + item.lifetime - Time.time:F0}]" + msgUpdateResult.Content;
-                                    if (item.MsgText != null)
-                                    {
-                                        if (res != item.MsgText.Content)
-                                        {
-                                            item.MsgText.Content = res;
-                                        }
-                                    }
-                                    res = msgUpdateResult.Title;
-                                    if (item.MsgText != null)
-                                    {
-                                        if (res != item.MsgTitle.Content)
-                                        {
-                                            item.MsgTitle.Content = res;
-                                        }
-                                    }
-                                    Color resC = msgUpdateResult.NoticeCircleColor;
-                                    if (item.MsgNoticeCircle != null)
-                                    {
-                                        if (resC != item.MsgNoticeCircle.Background.Color)
-                                        {
-                                            item.MsgNoticeCircle.Background.Color = resC;
-                                        }
-                                    }
-                                    if (Time.time > item.startTime + item.lifetime)
-                                    {
-                                        RemoveMsg(player, item);
-                                    }
-                                }
-                                catch (Exception e)
-                                {
-                                    Logger.Error($"When updatingmsg:{player}'s {item.id} {e}");
-                                }
-                            }
+                            item.MsgText.Content = content;
                         }
-                        break;
+
+                        if (item.MsgTitle != null && msgUpdateResult.Title != item.MsgTitle.Content)
+                        {
+                            item.MsgTitle.Content = msgUpdateResult.Title;
+                        }
+
+                        if (item.MsgNoticeCircle != null && msgUpdateResult.NoticeCircleColor != item.MsgNoticeCircle.Background.Color)
+                        {
+                            item.MsgNoticeCircle.Background.Color = msgUpdateResult.NoticeCircleColor;
+                        }
+
+                        if (Time.time > item.startTime + item.lifetime)
+                        {
+                            RemoveMsg(player, item);
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Logger.Error($"When updatingmsg:{player}'s {item.id} {e}");
                     }
                 }
             }

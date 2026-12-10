@@ -18,6 +18,7 @@ using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
+using NS_site27_heavy.heavy.SpecialWaveManager;
 using NS_site27_heavy.Modules.Abilities;
 using PlayerStatsSystem;
 using System;
@@ -34,33 +35,37 @@ namespace NS_site27_api.Modules.CustomRolePlus
 
         public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
+            // start define of canvas
 
-            /*
-            canvas(UXML - id:0, Root) -> VisualElement(VisualElement - id:1, 1th child of canvas) 
-            */
+
+            // start define of VisualElement
             DisplayElement VisualElement = canvas.AddElement();
-            VisualElement.BaseElement.name = "VisualElement";
-            VisualElement.Flex.Grow = 1f;
-            VisualElement.Position.Position = Position.Absolute;
-            VisualElement.Position.Top = Length.Percent(70f);
-            VisualElement.Size.MaxWidth = Length.Percent(15f);
-            VisualElement.Align.AlignSelf = Align.FlexStart;
-            VisualElement.Position.Right = Length.Percent(16.5f);
+            Timing.CallDelayed(Timing.WaitForOneFrame, () =>
+            {
+                VisualElement.BaseElement.name = "VisualElement";
+                VisualElement.Flex.Grow = 1f;
+                VisualElement.Position.Position = Position.Absolute;
+                VisualElement.Position.Top = Length.Percent(70f);
+                VisualElement.Size.MaxWidth = Length.Percent(15f);
+                VisualElement.Align.AlignSelf = Align.FlexStart;
+                VisualElement.Position.Right = Length.Percent(16.5f);
 
-            /*
-            canvas(UXML - id:0, Root) -> VisualElement(VisualElement - id:1, 1th child of canvas) -> specUiText(Label - id:2, 1th child of VisualElement) 
-            */
-            DisplayText specUiText = VisualElement.AddText("");
-            specUiText.BaseElement.name = "specUiText";
-            specUiText.Background.Color = new Color(0.6509804f, 1f, 0.6666667f, 0.471f);
-            specUiText.Text.Color = Color.black;
-            specUiText.Text.Wrap = WhiteSpace.Normal;
-            specUiText.Text.Overflow = TextOverflow.Ellipsis;
-            specUiText.Spacing.PaddingTop = 0f;
-            specUiText.Spacing.PaddingRight = 0f;
-            specUiText.Spacing.PaddingBottom = 0f;
-            specUiText.Spacing.PaddingLeft = 0f;
+                // start define of specUiText
+                DisplayText specUiText = VisualElement.AddText("");
+                Timing.CallDelayed(Timing.WaitForOneFrame, () =>
+                {
+                    specUiText.BaseElement.name = "specUiText";
+                    specUiText.Background.Color = new Color(0.6509804f, 1f, 0.6666667f, 0.471f);
+                    specUiText.Text.Color = Color.black;
+                    specUiText.Text.Wrap = WhiteSpace.Normal;
+                    specUiText.Text.Overflow = TextOverflow.Ellipsis;
+                    specUiText.Spacing.PaddingTop = 0f;
+                    specUiText.Spacing.PaddingRight = 0f;
+                    specUiText.Spacing.PaddingBottom = 0f;
+                    specUiText.Spacing.PaddingLeft = 0f;
 
+                });
+            });
 
         }
 

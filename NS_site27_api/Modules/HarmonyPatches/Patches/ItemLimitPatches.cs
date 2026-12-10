@@ -28,45 +28,4 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
             return false;
         }
     }
-
-    [HarmonyPatch(typeof(Inventory))]
-    public class InventoryPatch
-    {
-        [HarmonyPatch("RefreshModifiers")]
-        [HarmonyTranspiler]
-        public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
-        {
-            List<CodeInstruction> codes = new(instructions);
-            for (int i = 1; i < codes.Count; i++)
-            {
-
-                if (codes[i - 1].opcode == OpCodes.Call && codes[i - 1].operand is MethodInfo m && m.Name.Contains("NetworkServer"))
-                {
-                    codes[i].opcode = OpCodes.Brtrue_S;
-                    break;
-                }
-            }
-            return codes;
-        }
-    }
-
-    [HarmonyPatch(typeof(Scp207))]
-    public class Scp207Patch
-    {
-        [HarmonyPatch("OnEffectsActivated")]
-        [HarmonyTranspiler]
-        public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
-        {
-            List<CodeInstruction> codes = new(instructions);
-            for (int i = 0; i < codes.Count; i++)
-            {
-                if (codes[i].opcode == OpCodes.Ldc_I4_4)
-                {
-                    codes[i] = new CodeInstruction(OpCodes.Ldc_I4_S, (sbyte)127);
-                    break;
-                }
-            }
-            return codes;
-        }
-    }
 }

@@ -26,8 +26,6 @@ namespace NS_site27_api.Modules.EventHandle
             = new();
 
         public Dictionary<ushort, ItemType> CachedCardTypes = new();
-        public List<string> NotTodayScp = new();
-        public IFFManager CurrentFFManager;
         public static ItemCleanerModule Ins { get; private set; }
         public override void OnEnable()
         {
@@ -63,11 +61,5 @@ namespace NS_site27_api.Modules.EventHandle
             CachedCards.Clear();
             CachedCardTypes.Clear();
         }
-    }
-
-    public interface IFFManager
-    {
-        bool IsDamaging(Player attacker, Player victim);
-        float GetFF(Player attacker, Player victim);
     }
 }

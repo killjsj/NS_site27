@@ -3,10 +3,12 @@ using DisplayKit.Elements;
 using DisplayKit.Enums;
 using DisplayKit.Interfaces;
 using LabApi.Features.Wrappers;
+using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
 using PlayerRoles;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -20,30 +22,25 @@ namespace NS_site27_api.Modules.Chat
 
         public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
-            // start define of VisualElement
-            DisplayElement VisualElement = canvas.AddElement();
-            VisualElement.BaseElement.name = "VisualElement";
-            VisualElement.Position.Position = Position.Absolute;
-            VisualElement.Size.Width = Length.Percent(100f);
-            VisualElement.Size.Height = Length.Percent(100f);
-            VisualElement.Position.Top = 0f;
-            VisualElement.Position.Left = 0f;
-            VisualElement.Position.Right = 0f;
+            DisplayElement visualElement = canvas.AddElement();
+            visualElement.Position.Position = Position.Absolute;
+            visualElement.Size.Width = Length.Percent(100f);
+            visualElement.Size.Height = Length.Percent(100f);
+            visualElement.Position.Top = 0f;
+            visualElement.Position.Left = 0f;
+            visualElement.Position.Right = 0f;
 
-            // start define of chat
-            DisplayElement chat = VisualElement.AddElement();
-            chat.BaseElement.name = "chat";
+            DisplayElement chat = visualElement.AddElement();
             chat.Flex.Grow = 1f;
             chat.Size.Width = Length.Percent(14.5f);
             chat.Size.Height = Length.Percent(31f);
             chat.Position.Position = Position.Absolute;
             chat.Position.Top = Length.Percent(5f);
-            // start define of ChatText
-            DisplayText ChatText = chat.AddText("");
-            ChatText.BaseElement.name = "ChatText";
-            ChatText.Text.Font = FontType.LiberationSans;
-            ChatText.Text.FontSize = 23f;
-            ChatText.Text.Color = new Color(0.03529412f, 0.3176471f, 1f, 1f);
+
+            DisplayText chatText = chat.AddText("");
+            chatText.Text.Font = FontType.LiberationSans;
+            chatText.Text.FontSize = 23f;
+            chatText.Text.Color = new Color(0.03529412f, 0.3176471f, 1f, 1f);
         }
 
         public override void Update(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
@@ -51,71 +48,61 @@ namespace NS_site27_api.Modules.Chat
             Player player = Player.Get(target.ReferenceHub);
             try
             {
-                foreach (IDisplayElement item in canvas.Children)
+                DisplayElement visualElement = canvas.Children.OfType<DisplayElement>().FirstOrDefault();
+                DisplayElement chat = visualElement?.Children.OfType<DisplayElement>().FirstOrDefault();
+                DisplayText chatText = chat?.Children.OfType<DisplayText>().FirstOrDefault();
+                if (chatText != null)
                 {
-                    if (item.BaseElement.name == "ChatText" && item is DisplayText t)
+                    string res = "";
+                    ChatConfig _cfg = ChatManager._cfg;
+                    if (_cfg != null && player != null && player.IsReady)
                     {
-                        string res = "";
-                        ChatConfig _cfg = ChatManager._cfg;
-                        if (_cfg == null || player == null || !player.IsReady)
+                        Team team = player.RoleBase.Team;
+                        switch (team)
                         {
-                        }
-                        else
-                        {
-                            Team team = player.RoleBase.Team;
-                            switch (team)
-                            {
-                                case Team.Scientists:
-                                    team = Team.FoundationForces;
-                                    break;
-                                case Team.ClassD:
-                                    team = Team.ChaosInsurgency;
-                                    break;
-
-                                default:
-                                    break;
-                            }
-                            if (!ChatManager.TeamList.ContainsKey(team))
-                            {
-                                team = Team.OtherAlive;
-                            }
-
-                            string ServerContent = GetChannelDisplay(ChatManager.ServerList, _cfg.MaxServerBroadcastLines, ChatMode.ServerBroadcast);
-                            string teamContent = GetChannelDisplay(ChatManager.TeamList[team], _cfg.MaxTeamChatLines, ChatMode.Team);
-                            string publicContent = GetChannelDisplay(ChatManager.ChatList, _cfg.MaxPublicChatLines, ChatMode.Global);
-                            string adminContent = string.Empty;
-                            if (player.RemoteAdminAccess)
-                            {
-                                adminContent = GetChannelDisplay(ChatManager.AdminList, _cfg.MaxAdminChatLines, ChatMode.Admin);
-                            }
-
-                            List<string> parts = new();
-                            if (!string.IsNullOrEmpty(ServerContent))
-                            {
-                                parts.Add("<color=red>" + ServerContent + "</color>");
-                            }
-
-                            if (!string.IsNullOrEmpty(publicContent))
-                            {
-                                parts.Add("<color=white>公告聊天消息:\n" + publicContent + "</color>");
-                            }
-
-                            if (!string.IsNullOrEmpty(teamContent))
-                            {
-                                parts.Add($"<color={ChatManager.GetTeamColor(team)}>团队聊天消息:\n" + teamContent + "</color>");
-                            }
-
-                            if (!string.IsNullOrEmpty(adminContent))
-                            {
-                                parts.Add("<color=red>反馈:\n" + adminContent + "</color>");
-                            }
-
-                            string combined = string.Join("\n", parts);
-                            res = combined;
+                            case Team.Scientists:
+                                team = Team.FoundationForces;
+                                break;
+                            case Team.ClassD:
+                                team = Team.ChaosInsurgency;
+                                break;
                         }
 
-                        break;
+                        if (!ChatManager.TeamList.ContainsKey(team))
+                        {
+                            team = Team.OtherAlive;
+                        }
 
+                        string serverContent = GetChannelDisplay(ChatManager.ServerList, _cfg.MaxServerBroadcastLines, ChatMode.ServerBroadcast);
+                        string teamContent = GetChannelDisplay(ChatManager.TeamList[team], _cfg.MaxTeamChatLines, ChatMode.Team);
+                        string publicContent = GetChannelDisplay(ChatManager.ChatList, _cfg.MaxPublicChatLines, ChatMode.Global);
+                        string adminContent = player.RemoteAdminAccess
+                            ? GetChannelDisplay(ChatManager.AdminList, _cfg.MaxAdminChatLines, ChatMode.Admin)
+                            : string.Empty;
+
+                        List<string> parts = new();
+                        if (!string.IsNullOrEmpty(serverContent))
+                        {
+                            parts.Add("<color=red>" + serverContent + "</color>");
+                        }
+                        if (!string.IsNullOrEmpty(publicContent))
+                        {
+                            parts.Add("<color=white>公告聊天消息:\n" + publicContent + "</color>");
+                        }
+                        if (!string.IsNullOrEmpty(teamContent))
+                        {
+                            parts.Add($"<color={ChatManager.GetTeamColor(team)}>团队聊天消息:\n" + teamContent + "</color>");
+                        }
+                        if (!string.IsNullOrEmpty(adminContent))
+                        {
+                            parts.Add("<color=red>反馈:\n" + adminContent + "</color>");
+                        }
+                        res = string.Join("\n", parts);
+                    }
+
+                    if (chatText.Content != res)
+                    {
+                        chatText.Content = res;
                     }
                 }
             }

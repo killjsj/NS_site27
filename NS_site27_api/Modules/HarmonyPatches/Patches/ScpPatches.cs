@@ -3,6 +3,7 @@ using LabApi.Features.Wrappers;
 using NS_site27_api.Modules.PlayerManagement;
 using PlayerRoles;
 using PlayerRoles.FirstPersonControl;
+using PlayerRoles.Voice;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -18,7 +19,6 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
         public static bool Prefix(FpcStateProcessor __instance, ref float __result)
         {
             ReferenceHub hub = (ReferenceHub)hubField?.GetValue(__instance);
-
             if (hub != null)
             {
                 var role = hub.roleManager.CurrentRole.RoleTypeId;
@@ -37,63 +37,57 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
     [HarmonyPatch(typeof(PlayerRoles.Voice.Intercom))]
     public class IntercomPatch
     {
-
         [HarmonyPatch("CheckPlayer", typeof(ReferenceHub))]
         [HarmonyTranspiler]
-        public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        public static IEnumerable<CodeInstruction> CheckPlayerTranspiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
         {
             List<CodeInstruction> codes = new(instructions);
-            for (int i = 0; i < codes.Count; i++)
+            int rangeCallIndex = codes.FindIndex(code =>
+                code.opcode == OpCodes.Call && code.operand is MethodInfo method && method.Name == "CheckRange");
+            int muteCallIndex = codes.FindIndex(code =>
+                code.opcode == OpCodes.Call && code.operand is MethodInfo method && method.Name == "IsMuted");
+
+            if (rangeCallIndex < 0 || rangeCallIndex + 1 >= codes.Count || muteCallIndex < 2
+                || !(codes[rangeCallIndex + 1].opcode == OpCodes.Brtrue || codes[rangeCallIndex + 1].opcode == OpCodes.Brtrue_S)
+                || codes[rangeCallIndex + 1].operand is not Label rangeSuccessLabel
+                || codes[muteCallIndex - 2].opcode != OpCodes.Ldarg_1
+                || codes[muteCallIndex - 1].opcode != OpCodes.Ldc_I4_1)
             {
-                if (
-                    codes[i].opcode == OpCodes.Call &&
-                    codes[i + 1].opcode == OpCodes.Brfalse_S &&
-                    codes[i + 2].opcode == OpCodes.Ldloc_0 &&
-                    codes[i + 3].opcode == OpCodes.Isinst
-                    )
-                {
-                    codes[i] = new CodeInstruction(OpCodes.Call, typeof(IntercomPatch).Method(nameof(CheckScpAndHuman)));
-                    break;
-                }
+                return codes;
             }
+
+            int rangeSuccessIndex = codes.FindIndex(code => code.labels.Contains(rangeSuccessLabel));
+            if (rangeSuccessIndex < 0)
+            {
+                return codes;
+            }
+
+            Label muteCheckLabel = generator.DefineLabel();
+            codes[muteCallIndex - 2].labels.Add(muteCheckLabel);
+
+            CodeInstruction authorizationCheck = new(OpCodes.Ldarg_1);
+            authorizationCheck.labels.AddRange(codes[rangeSuccessIndex].labels);
+            authorizationCheck.blocks.AddRange(codes[rangeSuccessIndex].blocks);
+            codes[rangeSuccessIndex].labels.Clear();
+            codes[rangeSuccessIndex].blocks.Clear();
+
+            codes.InsertRange(rangeSuccessIndex, new[]
+            {
+                authorizationCheck,
+                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(IntercomPatch), nameof(IsAuthorizedScp079))),
+                new CodeInstruction(OpCodes.Brtrue, muteCheckLabel),
+            });
+
             return codes;
         }
-        public static bool CheckScpAndHuman(ReferenceHub hub)
+
+        public static bool IsAuthorizedScp079(ReferenceHub hub)
         {
-            return hub != null && (hub.IsHuman()
-                || ScpToPlayerChat.TalkTohumanScp.Contains(Player.Get(hub))
-                || (hub.roleManager.CurrentRole.RoleTypeId == RoleTypeId.Scp079
-                    && ScpToPlayerChat.Scp079AllowIntercom.Contains(hub)));
-        }
-        [HarmonyPatch("CheckRange")]
-        [HarmonyPostfix]
-        public static void Postfix(ReferenceHub hub, ref bool __result)
-        {
-            if (!__result)
-            {
-                __result = hub.roleManager.CurrentRole.RoleTypeId == RoleTypeId.Scp079 && ScpToPlayerChat.Scp079AllowIntercom.Contains(hub);
-            }
+            return hub != null
+                && hub.roleManager.CurrentRole.RoleTypeId == RoleTypeId.Scp079
+                && ScpToPlayerChat.Scp079AllowIntercom.Contains(hub);
         }
     }
-
-    [HarmonyPatch(typeof(Scp914.Scp914Upgrader))]
-    public static class Scp914Patch
-    {
-        [HarmonyPatch("ProcessPlayer")]
-        [HarmonyPrefix]
-        public static bool ProcessPlayerPrefix(ReferenceHub ply, bool upgradeInventory, bool heldOnly, Scp914.Scp914KnobSetting setting)
-        {
-            return true;
-        }
-
-        [HarmonyPatch("ProcessPickup")]
-        [HarmonyPrefix]
-        public static bool ProcessPickupPrefix(ref InventorySystem.Items.Pickups.ItemPickupBase pickup, bool upgradeDropped, Scp914.Scp914KnobSetting setting)
-        {
-            return true;
-        }
-    }
-
     [HarmonyPatch(typeof(CharacterClassManager))]
     public static class CharacterClassManagerPatch
     {

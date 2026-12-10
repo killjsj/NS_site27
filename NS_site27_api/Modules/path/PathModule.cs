@@ -19,6 +19,7 @@ namespace FacilityNavigation
 
         public override void OnEnable()
         {
+            return;
             LoadReadableMeshes(Path.Combine(ModuleConfigManager.ConfigDir, "readable_meshes.bundle"));
 
             ServerEvents.WaitingForPlayers += w;
@@ -27,6 +28,7 @@ namespace FacilityNavigation
 
         public override void OnDisable()
         {
+            return;
             ServerEvents.WaitingForPlayers -= w;
             ServerEvents.MapGenerated -= OnMapGenerated;
         }

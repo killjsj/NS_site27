@@ -72,12 +72,6 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
         {
             BroadcastHandler.Stop();
 
-            ItemCleanerModule module = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
-            if (module != null)
-            {
-                module.NotTodayScp.Clear();
-                module.CurrentFFManager = null;
-            }
         }
     }
 }

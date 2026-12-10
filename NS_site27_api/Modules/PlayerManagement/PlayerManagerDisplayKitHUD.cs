@@ -7,6 +7,7 @@ namespace NS_site27_api.Modules.PlayerManagement
     using HarmonyLib;
     using InventorySystem.Items;
     using LabApi.Features.Wrappers;
+    using MEC;
     using Mysqlx.Connection;
     using NS_site27_api.Core;
     using NS_site27_api.Core.UI.DisplayKit;
@@ -37,22 +38,22 @@ namespace NS_site27_api.Modules.PlayerManagement
     using Logger = LabApi.Features.Console.Logger;
     public class PlayerManagerDisplayKitHUD : DisplayLayer
     {
+        private static readonly Dictionary<DisplayCanvas, Dictionary<int, PlayerManagerUI>> TextNodeIds = new();
+
         public override string Id { get; set; } = "PlayerManager";
 
         public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
-
             DisplayElement VisualElement = canvas.AddElement();
-            VisualElement.BaseElement.name = "VisualElement";
             VisualElement.Position.Position = Position.Absolute;
             VisualElement.Size.Width = Length.Percent(100f);
             VisualElement.Size.Height = Length.Percent(100f);
             VisualElement.Position.Top = 0f;
             VisualElement.Position.Left = 0f;
             VisualElement.Position.Right = 0f;
+            VisualElement.Position.Bottom = 0f;
 
             DisplayElement died = VisualElement.AddElement();
-            died.BaseElement.name = "died";
             died.Position.Position = Position.Absolute;
             died.Position.Left = 0f;
             died.Position.Right = 0f;
@@ -63,7 +64,6 @@ namespace NS_site27_api.Modules.PlayerManagement
             died.Transform.Translate = new Translate(Length.Percent(0f), Length.Percent(0f));
 
             DisplayElement ntfDisplay = died.AddElement();
-            ntfDisplay.BaseElement.name = "ntfDisplay";
             ntfDisplay.Flex.Grow = 0f;
             ntfDisplay.Size.Height = Length.Percent(21f);
             ntfDisplay.Size.Width = Length.Percent(15f);
@@ -74,111 +74,104 @@ namespace NS_site27_api.Modules.PlayerManagement
             ntfDisplay.Text.FontSize = 26f;
 
             DisplayText ntfText = ntfDisplay.AddText("");
-            ntfText.BaseElement.name = "ntfText";
 
             DisplayElement chaosDisplay = died.AddElement();
-            chaosDisplay.BaseElement.name = "chaosDisplay";
             chaosDisplay.Flex.Grow = 0f;
             chaosDisplay.Size.Height = Length.Percent(21f);
             chaosDisplay.Size.Width = Length.Percent(15f);
             chaosDisplay.Position.Position = Position.Absolute;
             chaosDisplay.Position.Top = Length.Percent(7f);
+            chaosDisplay.Position.Left = StyleKeyword.Auto;
             chaosDisplay.Position.Right = Length.Percent(15.5f);
+            chaosDisplay.Text.Align = TextAnchor.UpperRight;
             chaosDisplay.Text.Color = new Color(0.1607843f, 1f, 0.8078431f, 1f);
             chaosDisplay.Text.FontSize = 26f;
 
             DisplayText chaosText = chaosDisplay.AddText("");
-            chaosText.BaseElement.name = "chaosText";
 
             DisplayElement teamDisplay = died.AddElement();
-            teamDisplay.BaseElement.name = "teamDisplay";
             teamDisplay.Flex.Grow = 0f;
             teamDisplay.Size.Height = Length.Percent(18f);
             teamDisplay.Position.Position = Position.Absolute;
             teamDisplay.Position.Top = Length.Percent(62.3f);
             teamDisplay.Size.Width = Length.Percent(18f);
             teamDisplay.Position.Left = Length.Percent(41f);
+            teamDisplay.Text.Align = TextAnchor.UpperCenter;
             teamDisplay.Text.FontSize = 21f;
             teamDisplay.Text.Color = new Color(0.4666667f, 0f, 1f, 1f);
 
             DisplayText DiedTeamText = teamDisplay.AddText("");
-            DiedTeamText.BaseElement.name = "DiedTeamText";
 
             DisplayElement groupDisplay = died.AddElement();
-            groupDisplay.BaseElement.name = "groupDisplay";
             groupDisplay.Flex.Grow = 0f;
             groupDisplay.Size.Height = Length.Percent(9f);
             groupDisplay.Position.Position = Position.Absolute;
             groupDisplay.Size.Width = Length.Percent(18f);
             groupDisplay.Position.Top = Length.Percent(79.6f);
+            groupDisplay.Position.Left = StyleKeyword.Auto;
             groupDisplay.Position.Right = Length.Percent(15.5f);
+            groupDisplay.Text.Align = TextAnchor.UpperRight;
             groupDisplay.Text.FontSize = 22f;
             groupDisplay.Text.Color = new Color(0.003921569f, 0f, 1f, 1f);
 
             DisplayText GroupText = groupDisplay.AddText("");
-            GroupText.BaseElement.name = "GroupText";
 
             DisplayElement ServerEventToPlayerDisplay = VisualElement.AddElement();
-            ServerEventToPlayerDisplay.BaseElement.name = "ServerEventToPlayerDisplay";
             ServerEventToPlayerDisplay.Size.Height = Length.Percent(9f);
             ServerEventToPlayerDisplay.Size.Width = Length.Percent(20f);
             ServerEventToPlayerDisplay.Position.Position = Position.Absolute;
             ServerEventToPlayerDisplay.Position.Top = Length.Percent(18.3f);
             ServerEventToPlayerDisplay.Position.Left = Length.Percent(40f);
+            ServerEventToPlayerDisplay.Text.Align = TextAnchor.UpperCenter;
             ServerEventToPlayerDisplay.Text.FontSize = 26f;
             ServerEventToPlayerDisplay.Text.Color = new Color(0f, 1f, 0.9529412f, 1f);
 
             DisplayText ServerEventToPlayerText = ServerEventToPlayerDisplay.AddText("");
-            ServerEventToPlayerText.BaseElement.name = "ServerEventToPlayerText";
 
             DisplayElement levelDisplay = VisualElement.AddElement();
-            levelDisplay.BaseElement.name = "levelDisplay";
             levelDisplay.Position.Position = Position.Absolute;
-            levelDisplay.Position.Left = 0f;
-            levelDisplay.Position.Right = 0f;
+            levelDisplay.Position.Top = StyleKeyword.Auto;
             levelDisplay.Position.Bottom = Length.Percent(0.7f);
             levelDisplay.Size.Height = Length.Percent(6f);
             levelDisplay.Text.FontSize = 23f;
             levelDisplay.Text.Color = new Color(0.3529412f, 0.945098f, 0.3529412f, 1f);
+            levelDisplay.Text.Align = TextAnchor.UpperCenter;
 
             DisplayText LevelText = levelDisplay.AddText("");
-            LevelText.BaseElement.name = "LevelText";
+            LevelText.Text.Align = TextAnchor.UpperCenter;
+            LevelText.Position.Position = Position.Relative;
 
             DisplayElement alive = VisualElement.AddElement();
-            alive.BaseElement.name = "alive";
             alive.Position.Position = Position.Absolute;
             alive.Size.Width = Length.Percent(100f);
             alive.Size.Height = Length.Percent(100f);
 
             DisplayElement TeamShowDisplay = alive.AddElement();
-            TeamShowDisplay.BaseElement.name = "TeamShowDisplay";
             TeamShowDisplay.Position.Position = Position.Absolute;
             TeamShowDisplay.Size.Height = Length.Percent(29f);
             TeamShowDisplay.Size.Width = Length.Percent(22f);
             TeamShowDisplay.Position.Right = Length.Percent(14f);
             TeamShowDisplay.Position.Top = Length.Percent(64f);
+            TeamShowDisplay.Text.Align = TextAnchor.UpperRight;
             TeamShowDisplay.Text.FontSize = 26f;
             TeamShowDisplay.Text.OutlineColor = Color.white;
             TeamShowDisplay.Text.Color = new Color(0.02745098f, 0.8039216f, 0.7764706f, 1f);
 
             DisplayText TeamText = TeamShowDisplay.AddText("");
-            TeamText.BaseElement.name = "TeamText";
 
             DisplayElement SpawnProtect = alive.AddElement();
-            SpawnProtect.BaseElement.name = "SpawnProtect";
             SpawnProtect.Size.Width = Length.Percent(16f);
             SpawnProtect.Size.Height = Length.Percent(8f);
             SpawnProtect.Position.Position = Position.Absolute;
             SpawnProtect.Position.Top = Length.Percent(2.5f);
             SpawnProtect.Position.Left = Length.Percent(42f);
+            SpawnProtect.Text.Align = TextAnchor.UpperCenter;
             SpawnProtect.Text.FontSize = 27f;
             SpawnProtect.Text.Color = new Color(0.2745098f, 0.9098039f, 0.654902f, 1f);
 
             DisplayText ProtectText = SpawnProtect.AddText("");
-            ProtectText.BaseElement.name = "ProtectText";
 
             DisplayElement Ammo = alive.AddElement();
-            Ammo.BaseElement.name = "Ammo";
             Ammo.Flex.Grow = 1f;
             Ammo.Position.Position = Position.Absolute;
             Ammo.Position.Left = Length.Percent(48.5f);
@@ -189,11 +182,20 @@ namespace NS_site27_api.Modules.PlayerManagement
             Ammo.Align.JustifyContent = Justify.Center;
 
             DisplayText AmmoText = Ammo.AddText("");
-            AmmoText.BaseElement.name = "AmmoText";
             AmmoText.Position.Position = Position.Absolute;
             AmmoText.Text.Color = new Color(1f, 0.8588235f, 0f, 1f);
-
-
+            TextNodeIds[canvas] = new Dictionary<int, PlayerManagerUI>
+            {
+                [ntfText.Id.Value] = PlayerManagerUI.ntfText,
+                [chaosText.Id.Value] = PlayerManagerUI.chaosText,
+                [DiedTeamText.Id.Value] = PlayerManagerUI.DiedTeamText,
+                [GroupText.Id.Value] = PlayerManagerUI.GroupText,
+                [ServerEventToPlayerText.Id.Value] = PlayerManagerUI.ServerEventToPlayerText,
+                [LevelText.Id.Value] = PlayerManagerUI.LevelText,
+                [TeamText.Id.Value] = PlayerManagerUI.TeamText,
+                [ProtectText.Id.Value] = PlayerManagerUI.ProtectText,
+                [AmmoText.Id.Value] = PlayerManagerUI.AmmoText,
+            };
 
         }
         public enum PlayerManagerUI
@@ -226,12 +228,16 @@ namespace NS_site27_api.Modules.PlayerManagement
             Player player = Player.Get(target.ReferenceHub);
             try
             {
-                foreach (IDisplayElement item in canvas.Children)
+                if (player == null || !TextNodeIds.TryGetValue(canvas, out Dictionary<int, PlayerManagerUI> textNodeIds))
                 {
-                    string name = item.BaseElement.name;
-                    if (Enum.TryParse<PlayerManagerUI>(name, true, out PlayerManagerUI uiElement))
+                    return;
+                }
+
+                foreach (KeyValuePair<int, PlayerManagerUI> node in textNodeIds)
+                {
+                    if (canvas.IdToElement.TryGetValue(node.Key, out IDisplayElement element))
                     {
-                        UpdateOneNode(player, item, uiElement);
+                        UpdateOneNode(player, element, node.Value);
                     }
                 }
             }
@@ -267,9 +273,13 @@ namespace NS_site27_api.Modules.PlayerManagement
         {
             _ = _contentCache.Remove(player);
         }
+        public override void DestroyNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
+        {
+            _ = TextNodeIds.Remove(canvas);
+            base.DestroyNodes(target, canvas);
+        }
         public async void UpdateOneNode(Player player, IDisplayElement element, PlayerManagerUI re)
         {
-            string name = element.BaseElement.name;
             try
             {
                 if (element is DisplayText t)
@@ -516,7 +526,9 @@ namespace NS_site27_api.Modules.PlayerManagement
                     v += $"<color=yellow>{PlayerHUDManager.dd}:dd数量</color>\n<color=#009900>{PlayerHUDManager.chaos}:混沌数量</color>";
                 }
             }
-            else if (player != null && player.IsSCP && !RoundEnd.IsIgnored(player.ReferenceHub))
+            else if (player != null && player.IsSCP 
+                //&& !RoundEnd.IsIgnored(player.ReferenceHub)
+                )
             {
                 v += "<size=17><align=right>";
                 int ZombieCount = 0;

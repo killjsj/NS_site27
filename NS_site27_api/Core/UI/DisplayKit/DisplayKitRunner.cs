@@ -1,10 +1,14 @@
 using DisplayKit.Elements;
+using DisplayKit.Enums;
 using LabApi.Features.Console;
 using LabApi.Features.Wrappers;
 using MEC;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Logger = LabApi.Features.Console.Logger;
 
 namespace NS_site27_api.Core.UI.DisplayKit
 {
@@ -85,11 +89,15 @@ namespace NS_site27_api.Core.UI.DisplayKit
                 return;
             }
             DisplayCanvas c = DisplayCanvas.Create();
-            layer.InitNodes(player, c);
-            PlayerDisplayer er = new() { canvas = c, displayLayer = layer, player = player };
-            CoroutineHandle ch = Timing.RunCoroutine(Updater(er));
-            l.Add(er, ch);
-            c.Show(player.ReferenceHub);
+            c.DefaultVisibility = CanvasVisibility.Visible;
+            ConfigureCanvasViewport(c);
+            Timing.CallDelayed(Timing.WaitForOneFrame, () => {
+                layer.InitNodes(player, c);
+                c.Spawn(player.ReferenceHub);
+                PlayerDisplayer er = new() { canvas = c, displayLayer = layer, player = player };
+                CoroutineHandle ch = Timing.RunCoroutine(Updater(er));
+                l.Add(er, ch);
+            });
         }
         public void AddLayer(Player player, string id)
         {
@@ -108,15 +116,29 @@ namespace NS_site27_api.Core.UI.DisplayKit
                 return;
             }
             DisplayCanvas c = DisplayCanvas.Create();
+            c.DefaultVisibility = CanvasVisibility.Visible;
+            ConfigureCanvasViewport(c);
             layer.InitNodes(player, c);
+            c.Spawn(player.ReferenceHub);
             PlayerDisplayer er = new() { canvas = c, displayLayer = layer, player = player };
             CoroutineHandle ch = Timing.RunCoroutine(Updater(er));
             l.Add(er, ch);
-            c.Show(player.ReferenceHub);
+        }
+
+        private static void ConfigureCanvasViewport(DisplayCanvas canvas)
+        {
+            canvas.Position.Position = Position.Absolute;
+            canvas.Position.Top = 0f;
+            canvas.Position.Right = 0f;
+            canvas.Position.Bottom = 0f;
+            canvas.Position.Left = 0f;
+            canvas.Size.Width = Length.Percent(100f);
+            canvas.Size.Height = Length.Percent(100f);
         }
 
         public IEnumerator<float> Updater(PlayerDisplayer Displayer)
         {
+                yield return Timing.WaitForSeconds((float)Displayer.displayLayer.updateTime.TotalSeconds);
             while (true)
             {
                 if (Displayer.displayLayer == null ||

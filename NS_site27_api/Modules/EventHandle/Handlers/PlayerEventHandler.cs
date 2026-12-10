@@ -36,8 +36,6 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
 
         public static void OnPlayerLeave(PlayerLeftEventArgs ev)
         {
-            ItemCleanerModule module = CorePlugin.Modules.OfType<ItemCleanerModule>().FirstOrDefault();
-            _ = (module?.NotTodayScp.Remove(ev.Player.UserId));
         }
     }
 }

@@ -2,9 +2,11 @@ using DisplayKit;
 using DisplayKit.Elements;
 using DisplayKit.Interfaces;
 using LabApi.Features.Wrappers;
+using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
 using NS_site27_api.Modules.LobbyMusic;
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Logger = LabApi.Features.Console.Logger;
@@ -17,36 +19,31 @@ namespace NS_site27_api.Modules.Lobby
 
         public override void InitNodes(Player target, DisplayCanvas canvas)
         {
-            DisplayElement VisualElement = canvas.AddElement();
-            VisualElement.BaseElement.name = "VisualElement";
-            VisualElement.Position.Position = Position.Absolute;
-            VisualElement.Size.Width = Length.Percent(100f);
-            VisualElement.Size.Height = Length.Percent(100f);
-            VisualElement.Position.Top = 0f;
-            VisualElement.Position.Left = 0f;
-            VisualElement.Position.Right = 0f;
+            DisplayElement visualElement = canvas.AddElement();
+            visualElement.Position.Position = Position.Absolute;
+            visualElement.Size.Width = Length.Percent(100f);
+            visualElement.Size.Height = Length.Percent(100f);
+            visualElement.Position.Top = 0f;
+            visualElement.Position.Left = 0f;
+            visualElement.Position.Right = 0f;
 
-            DisplayElement LobbySong = VisualElement.AddElement();
-            LobbySong.BaseElement.name = "LobbySong";
-            LobbySong.Flex.Grow = 1f;
-            LobbySong.Position.Position = Position.Absolute;
-            LobbySong.Position.Right = Length.Percent(0f);
-            LobbySong.Position.Bottom = Length.Percent(95f);
-            LobbySong.Position.Left = Length.Percent(85f);
-            LobbySong.Position.Top = Length.Percent(0f);
+            DisplayElement lobbySong = visualElement.AddElement();
+            lobbySong.Flex.Grow = 1f;
+            lobbySong.Position.Position = Position.Absolute;
+            lobbySong.Position.Right = Length.Percent(0f);
+            lobbySong.Position.Bottom = Length.Percent(95f);
+            lobbySong.Position.Left = Length.Percent(85f);
+            lobbySong.Position.Top = Length.Percent(0f);
 
-            DisplayElement Althrougth_it_not_be_long_here_but_how_cares = LobbySong.AddElement();
-            Althrougth_it_not_be_long_here_but_how_cares.BaseElement.name = "Althrougth_it_not_be_long_here_but_how_cares";
-            Althrougth_it_not_be_long_here_but_how_cares.Flex.Grow = 1f;
-            Althrougth_it_not_be_long_here_but_how_cares.Position.Position = Position.Absolute;
+            DisplayElement spacer = lobbySong.AddElement();
+            spacer.Flex.Grow = 1f;
+            spacer.Position.Position = Position.Absolute;
 
-            DisplayText lyric = LobbySong.AddText("");
-            lyric.BaseElement.name = "lyric";
+            DisplayText lyric = lobbySong.AddText("");
             lyric.Text.Color = new Color(0f, 1f, 0.9843137f, 1f);
             lyric.Position.Position = Position.Relative;
             lyric.Flex.Direction = FlexDirection.Column;
             lyric.Align.AlignItems = Align.FlexEnd;
-
 
         }
 
@@ -54,10 +51,11 @@ namespace NS_site27_api.Modules.Lobby
         {
             try
             {
-                foreach (IDisplayElement item in canvas.Children)
+                DisplayElement visualElement = canvas.Children.OfType<DisplayElement>().FirstOrDefault();
+                DisplayElement lobbySong = visualElement?.Children.OfType<DisplayElement>().FirstOrDefault();
+                DisplayText lyric = lobbySong?.Children.OfType<DisplayText>().FirstOrDefault();
+                if (lyric != null)
                 {
-                    if (item.BaseElement.name == "lyric" && item is DisplayText t)
-                    {
                         string res = "";
                         if (!(string.IsNullOrEmpty(LobbyMusicManager.Instance.CurrentSongName) || LobbyMusicManager.Instance.sessionId == 0))
                         {
@@ -83,12 +81,10 @@ namespace NS_site27_api.Modules.Lobby
                         {
                             res = "";
                         }
-                        if (t.Content != res)
+                        if (lyric.Content != res)
                         {
-                            t.Content = res;
+                            lyric.Content = res;
                         }
-                        break;
-                    }
                 }
             }
             catch (Exception ex)

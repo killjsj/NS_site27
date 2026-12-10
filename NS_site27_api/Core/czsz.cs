@@ -436,7 +436,6 @@ namespace NS_site27_api.Core
                 canvas(UXML - id:0, Root) -> VisualElement(VisualElement - id:1, 1th child of canvas) 
                 */
                 DisplayElement VisualElement = canvas.AddElement();
-                VisualElement.BaseElement.name = "VisualElement";
                 VisualElement.Flex.Grow = 1f;
                 VisualElement.Position.Position = Position.Absolute;
                 VisualElement.Position.Top = Length.Percent(54f);
@@ -449,7 +448,6 @@ namespace NS_site27_api.Core
                 canvas(UXML - id:0, Root) -> VisualElement(VisualElement - id:1, 1th child of canvas) -> zhanlText(Label - id:2, 1th child of VisualElement) 
                 */
                 DisplayText zhanlText = VisualElement.AddText("");
-                zhanlText.BaseElement.name = "zhanlText";
                 zhanlText.Background.Color = new Color(0.6784314f, 0.2f, 0.7372549f, 0.31f);
                 zhanlText.Text.Color = new Color(0f, 0.4901961f, 1f, 1f);
                 zhanlText.Text.Wrap = WhiteSpace.Normal;
@@ -459,7 +457,9 @@ namespace NS_site27_api.Core
             public override void Update(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
             {
                 Player targetPlayer = Player.Get(target.ReferenceHub);
-                foreach (IDisplayElement item in canvas.Children)
+                DisplayElement visualElement = canvas.Children.OfType<DisplayElement>().FirstOrDefault();
+                DisplayText zhanlText = visualElement?.Children.OfType<DisplayText>().FirstOrDefault();
+                if (zhanlText != null)
                 {
                     var pointMess = "";
                     foreach (KeyValuePair<pointType, HashSet<Player>> pair in InPoint)
@@ -481,12 +481,9 @@ namespace NS_site27_api.Core
                     }
                     string re = $"<size=22>{pointMess}A队积分:{Apoints} 剩余命数:{Math.Max(0, instance.Config.TotalLives - ALives)}\nB队积分:{Bpoints} 剩余命数:{Math.Max(0, instance.Config.TotalLives - BLives)}\n目标:{instance.Config.TargetPoint} 时间:{instance.RemainTime.TotalSeconds:F0}</size=22>";
 
-                    if (item is DisplayText t && item.BaseElement.name == "zhanlText")
+                    if (re != zhanlText.Content)
                     {
-                        if (re != t.Content)
-                        {
-                            t.Content = re;
-                        }
+                        zhanlText.Content = re;
                     }
                 }
             }

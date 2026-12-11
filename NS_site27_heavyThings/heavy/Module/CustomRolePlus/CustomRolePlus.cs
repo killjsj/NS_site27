@@ -35,37 +35,32 @@ namespace NS_site27_api.Modules.CustomRolePlus
 
         public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
-            // start define of canvas
-
-
             // start define of VisualElement
             DisplayElement VisualElement = canvas.AddElement();
-            Timing.CallDelayed(Timing.WaitForOneFrame, () =>
-            {
-                VisualElement.BaseElement.name = "VisualElement";
-                VisualElement.Flex.Grow = 1f;
-                VisualElement.Position.Position = Position.Absolute;
-                VisualElement.Position.Top = Length.Percent(70f);
-                VisualElement.Size.MaxWidth = Length.Percent(15f);
-                VisualElement.Align.AlignSelf = Align.FlexStart;
-                VisualElement.Position.Right = Length.Percent(16.5f);
+            VisualElement.Base = new VisualElement();
+            VisualElement.BaseElement.name = "VisualElement";
+            VisualElement.Flex.Grow = 1f;
+            VisualElement.Position.Position = Position.Absolute;
+            VisualElement.Position.Top = Length.Percent(70f);
+            VisualElement.Position.Left = StyleKeyword.Auto;
+            VisualElement.Size.MaxWidth = Length.Percent(15f);
+            VisualElement.Align.AlignSelf = Align.FlexStart;
+            VisualElement.Position.Right = Length.Percent(16.5f);
 
-                // start define of specUiText
-                DisplayText specUiText = VisualElement.AddText("");
-                Timing.CallDelayed(Timing.WaitForOneFrame, () =>
-                {
-                    specUiText.BaseElement.name = "specUiText";
-                    specUiText.Background.Color = new Color(0.6509804f, 1f, 0.6666667f, 0.471f);
-                    specUiText.Text.Color = Color.black;
-                    specUiText.Text.Wrap = WhiteSpace.Normal;
-                    specUiText.Text.Overflow = TextOverflow.Ellipsis;
-                    specUiText.Spacing.PaddingTop = 0f;
-                    specUiText.Spacing.PaddingRight = 0f;
-                    specUiText.Spacing.PaddingBottom = 0f;
-                    specUiText.Spacing.PaddingLeft = 0f;
+            // start define of specUiText
+            DisplayText specUiText = VisualElement.AddText("");
+            specUiText.Base = new Label();
+            specUiText.BaseElement.name = "specUiText";
+            specUiText.Background.Color = new Color(0.6509804f, 1f, 0.6666667f, 0.471f);
+            specUiText.Text.Color = Color.black;
+            specUiText.Text.Align = TextAnchor.UpperRight;
+            specUiText.Text.Wrap = WhiteSpace.Normal;
+            specUiText.Text.Overflow = TextOverflow.Ellipsis;
+            specUiText.Spacing.PaddingTop = 0f;
+            specUiText.Spacing.PaddingRight = 0f;
+            specUiText.Spacing.PaddingBottom = 0f;
+            specUiText.Spacing.PaddingLeft = 0f;
 
-                });
-            });
 
         }
 

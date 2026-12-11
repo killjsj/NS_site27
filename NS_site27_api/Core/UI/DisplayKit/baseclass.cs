@@ -1,4 +1,5 @@
 using DisplayKit.Elements;
+using DisplayKit.Interfaces;
 using LabApi.Features.Wrappers;
 using System;
 namespace NS_site27_api.Core.UI.DisplayKit
@@ -7,7 +8,7 @@ namespace NS_site27_api.Core.UI.DisplayKit
     {
         public abstract string Id { get; set; }
         public abstract void InitNodes(Player target, DisplayCanvas canvas);
-        public abstract void Update(Player target, DisplayCanvas canvas);
+        public abstract void Update(Player target, IDisplayElement canvas);
         public virtual void DestroyNodes(Player target, DisplayCanvas canvas)
         {
             canvas.Destroy();

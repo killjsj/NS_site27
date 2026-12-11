@@ -535,6 +535,7 @@ namespace NS_site27_api.Modules.LobbyMusic
             }
             catch (OperationCanceledException)
             {
+                await Awaitable.MainThreadAsync();
                 Logger.Info($"歌曲 {name} 加载被取消");
                 _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 加载被取消!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
                 _readyToNext = true;
@@ -542,6 +543,7 @@ namespace NS_site27_api.Modules.LobbyMusic
             }
             catch (Exception ex)
             {
+                await Awaitable.MainThreadAsync();
                 Logger.Error($"播放准备失败: {ex}");
                 _processing.player?.SendConsoleMessage($"播放失败: {ex.Message}", "red");
                 _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {name} 播放准备失败! 详情查看控制台", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);

@@ -1,4 +1,6 @@
 using CommandSystem;
+using DisplayKit.Elements;
+using DisplayKit.Interfaces;
 using HarmonyLib;
 using InventorySystem.Items.Firearms.Modules.Scp127;
 using LabApi.Events.Handlers;
@@ -12,6 +14,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Collections.Concurrent;
+using UnityEngine.UIElements;
 
 
 namespace NS_site27_api
@@ -43,6 +47,7 @@ namespace NS_site27_api
             }
 
             CorePlugin.Harmony = new Harmony("NS_site27.plugin");
+            PatchDisplayKitBaseElementGetters(CorePlugin.Harmony);
             CorePlugin.Harmony.PatchAll();
 
             DiscoverAndLoadModules();
@@ -77,6 +82,34 @@ namespace NS_site27_api
         public override void LoadConfigs()
         {
             base.LoadConfigs();
+        }
+
+        private static void PatchDisplayKitBaseElementGetters(Harmony harmony)
+        {
+            MethodInfo prefix = typeof(Plugin).GetMethod(nameof(EnsureDisplayKitBaseElementPrepared), BindingFlags.Static | BindingFlags.NonPublic);
+            HarmonyMethod harmonyPrefix = new(prefix);
+
+            foreach (Type elementType in new[] { typeof(DisplayElement), typeof(DisplayText) })
+            {
+                MethodInfo getter = elementType.BaseType.GetProperty(nameof(IDisplayElement.BaseElement), BindingFlags.Public | BindingFlags.Instance).GetGetMethod();
+                harmony.Patch(getter, prefix: harmonyPrefix);
+            }
+        }
+
+        private static readonly ConcurrentDictionary<Type, PropertyInfo> BaseProperties = new();
+
+        private static void EnsureDisplayKitBaseElementPrepared(object __instance)
+        {
+            if (__instance is not IDisplayElement element)
+            {
+                return;
+            }
+
+            PropertyInfo baseProperty = BaseProperties.GetOrAdd(__instance.GetType(), type => type.GetProperty("Base", BindingFlags.Public | BindingFlags.Instance));
+            if (baseProperty.GetValue(__instance) == null)
+            {
+                element.InternalPrepare();
+            }
         }
 
         public static void DiscoverAndLoadModules()

@@ -21,15 +21,55 @@ namespace NS_site27_api.Modules.MessageModule
     public class PlayerMessageLayer : DisplayLayer
     {
         public static PlayerMessageLayer Instance;
+
         public override string Id { get; set; } = "msgLayer";
-        public enum PlayerMessageArea
+
+        private const int MaxVisible = 6;
+
+        private const int TotalSlots = 12;
+
+        private const float SlideInDuration = 0.2f;
+        private const float SlideOutDuration = 0.5f;
+        private const float SlideDistance = 220f;
+        private const int MaxQueued = 256;
+        private const int FullSyncEveryTicks = 10;
+
+        private sealed class MsgEntry
         {
-            Container,
-            MsgOutSide,
-            color,
-            MsgText,
-            title
+            public string Id;
+            public Func<Player, MsgUpdateResult> Updater;
+            public float StartTime;
+            public float Lifetime;
+            public MsgUpdateResult Last;
+            public MsgSlot Slot;
         }
+
+        private sealed class MsgSlot
+        {
+            public DisplayElement Root;
+            public DisplayElement Notice;
+            public DisplayText Title;
+            public DisplayText Text;
+            public MsgEntry Entry;
+            public bool Visible;
+            public bool Locked;
+            public bool InstantShow;
+            public bool NeedsSync;
+            public CoroutineHandle Anim;
+        }
+
+        private sealed class MsgBoard
+        {
+            public DisplayElement Container;
+            public MsgSlot[] Slots;
+            public readonly List<MsgEntry> Entries = new();
+            public readonly PriorityQueue<MsgArgs, int> Queue = new();
+            public readonly Dictionary<string, MsgArgs> Pending = new();
+            public readonly HashSet<string> QueuedIds = new();
+            public int Tick;
+        }
+
+        private static readonly Dictionary<Player, MsgBoard> Boards = new();
 
         public override void OnEnable()
         {
@@ -38,11 +78,13 @@ namespace NS_site27_api.Modules.MessageModule
             base.OnEnable();
             Instance = this;
         }
+
         public override void OnDisable()
         {
             base.OnDisable();
             PlayerEvents.Left -= OnPlayerLeft;
             PlayerEvents.Joined -= OnPlayerJoined;
+            Boards.Clear();
             Instance = null;
         }
 
@@ -50,29 +92,20 @@ namespace NS_site27_api.Modules.MessageModule
         {
             try
             {
-                            Player player = ev.Player;
-                if (msgs.TryGetValue(player, out List<Msg> msg))
-                {
-                    foreach (Msg item in msg.ToArray())
-                    {
-                        RemoveMsg(player, item, true);
-                    }
-                    msg.TrimExcess();
-                    _ = msgs.Remove(player);
-                }
+                Player player = ev.Player;
+                _ = Boards.Remove(player);
                 ev.Player.RemoveLayer(this);
-                _ = msgQueues.Remove(player);
             }
             catch (Exception e)
             {
                 Logger.Error($"When left {e}");
             }
         }
+
         private void OnPlayerJoined(PlayerJoinedEventArgs ev)
         {
             try
             {
-                            Player player = ev.Player;
                 ev.Player.AddLayer(this);
             }
             catch (Exception e)
@@ -80,305 +113,588 @@ namespace NS_site27_api.Modules.MessageModule
                 Logger.Error($"When OnPlayerJoined {e}");
             }
         }
-        public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
-        {
-            DisplayElement Container = canvas.AddElement();
-            Container.Position.Position = Position.Absolute;
-            Container.Position.Right = Length.Percent(0f);
-            Container.Position.Bottom = Length.Percent(14f);
-            Container.Flex.Direction = FlexDirection.Column;
-            Container.Display.Overflow = Overflow.Hidden;
-            Container.Flex.Wrap = Wrap.NoWrap;
-            Container.Flex.Shrink = 0f;
-            Container.Size.Height = Length.Percent(67f);
-            Container.Size.Width = Length.Percent(13.5f);
-            Container.Align.AlignContent = Align.FlexEnd;
-            Container.Align.AlignSelf = Align.Center;
-            Container.Align.JustifyContent = Justify.FlexEnd;
-        }
 
-        public static DisplayElement CreateMsgNode(DisplayElement Container)
+        public override void InitNodes(Player target, DisplayCanvas canvas)
         {
-            // start define of MsgOutSide
-            DisplayElement MsgOutSide = Container.AddElement();
-            MsgOutSide.Flex.Grow = 0f;
-            MsgOutSide.Background.Color = new Color(0f, 0f, 0f, 0.671f);
-            MsgOutSide.Border.BottomLeftRadius = Length.Percent(8f);
-            MsgOutSide.Border.BottomRightRadius = Length.Percent(8f);
-            MsgOutSide.Border.TopRightRadius = Length.Percent(8f);
-            MsgOutSide.Border.TopLeftRadius = Length.Percent(8f);
-            MsgOutSide.Position.Position = Position.Relative;
-            MsgOutSide.Flex.Shrink = 0f;
-            MsgOutSide.Spacing.MarginBottom = 9f;
-            MsgOutSide.Size.Width = Length.Percent(100f);
-            MsgOutSide.Size.Height = Length.Percent(100f);
-            MsgOutSide.Size.MaxHeight = Length.Percent(18f);
-            MsgOutSide.Position.Top = Length.Percent(0f);
-
-            DisplayElement color = MsgOutSide.AddElement();
-            color.Flex.Grow = 1f;
-            color.Position.Position = Position.Relative;
-            color.Position.Top = Length.Percent(7f);
-            color.Position.Left = Length.Percent(4f);
-            color.Size.Width = Length.Percent(4f);
-            color.Spacing.MarginTop = Length.Percent(0f);
-            color.Spacing.MarginRight = Length.Percent(0f);
-            color.Spacing.MarginBottom = Length.Percent(0f);
-            color.Spacing.MarginLeft = Length.Percent(0f);
-            color.Spacing.PaddingTop = Length.Percent(0f);
-            color.Spacing.PaddingRight = Length.Percent(0f);
-            color.Spacing.PaddingBottom = Length.Percent(0f);
-            color.Spacing.PaddingLeft = Length.Percent(0f);
-            color.Border.TopLeftRadius = Length.Percent(50f);
-            color.Border.TopRightRadius = Length.Percent(50f);
-            color.Border.BottomRightRadius = Length.Percent(50f);
-            color.Border.BottomLeftRadius = Length.Percent(50f);
-            color.Background.Color = new Color(0f, 1f, 0.9411765f, 1f);
-            color.Size.MaxWidth = Length.Percent(18f);
-            color.Size.MaxHeight = Length.Percent(18f);
-
-            DisplayText MsgText = MsgOutSide.AddText("");
-            MsgText.Spacing.PaddingTop = 0f;
-            MsgText.Spacing.PaddingRight = 0f;
-            MsgText.Spacing.PaddingBottom = 0f;
-            MsgText.Spacing.PaddingLeft = 0f;
-            MsgText.Text.Color = new Color(0.09019608f, 1f, 0f, 1f);
-            MsgText.Position.Position = Position.Absolute;
-            MsgText.Position.Top = Length.Percent(28f);
-            MsgText.Position.Bottom = Length.Percent(8f);
-            MsgText.Position.Right = Length.Percent(0f);
-            MsgText.Position.Left = Length.Percent(4f);
-            MsgText.Text.Wrap = WhiteSpace.Normal;
-
-            DisplayText title = MsgOutSide.AddText("");
-            title.Position.Position = Position.Relative;
-            title.Position.Left = Length.Percent(16f);
-            title.Text.Color = new Color(0f, 1f, 0.7960784f, 1f);
-            title.Position.Top = -20f;
-            title.Size.MaxWidth = Length.Percent(84f);
-            return MsgOutSide;
-        }
-        private static IEnumerator<float> SlideIn(DisplayElement element, float duration = 0.75f, float startX = 220)
-        {
-            float elapsed = 0f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                float t = elapsed / duration;
-                t = 1f - Mathf.Pow(1f - t, 3f);
-                float currentX = Mathf.Lerp(startX, 0f, t);
-                float currentY = Mathf.Lerp(0, 1, t);
-                element.Transform.Translate = new Translate(currentX, 0, 0);
-                element.Transform.Scale = new StyleScale(new Vector3(1, currentY, 1));
-                yield return Timing.WaitForSeconds(0.05f);
-            }
-            element.Transform.Translate = new Translate(0, 0, 0);
-        }
-        private static IEnumerator<float> SlideOut(Msg msg, Player player, float duration = 0.75f, float endX = 220)
-        {
-            float elapsed = 0f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                float t = elapsed / duration;
-                t = 1f - Mathf.Pow(1f - t, 3f);
-                float currentX = Mathf.Lerp(0, endX, t);
-                float currentY = Mathf.Lerp(1, 0, t);
-                msg.MsgOutSide.Transform.Translate = new Translate(currentX, 0, 0);
-                msg.MsgOutSide.Transform.Scale = new StyleScale(new Vector3(1, currentY, 1));
-                yield return Timing.WaitForSeconds(0.05f);
-            }
-            msg.MsgOutSide.Transform.Translate = new Translate(endX, 0, 0);
-            if (msgs.TryGetValue(player, out List<Msg> Pmsgs))
-            {
-                msg.MsgOutSide.Remove();
-                _ = Pmsgs.Remove(msg);
-            }
-        }
-        public bool AddMsg(Player player, MsgArgs arg)
-        {
-            if (CanAddMsg(player))
-            {
-                if (!msgQueues.TryGetValue(player, out PriorityQueue<MsgArgs, int> pq))
-                {
-                    pq = new PriorityQueue<MsgArgs, int>();
-                    msgQueues.Add(player, pq);
-                }
-                pq.Enqueue(arg, arg.Priority);
-            }
-            return true;
-        }
-        public bool CanAddMsg(Player player)
-        {
-            if (!msgs.TryGetValue(player, out _))
-            {
-                List<Msg> msg = new();
-                msgs.Add(player, msg);
-                return true;
-            }
-            return true;
-        }
-        public void RemoveMsg(Player player, string id, bool noAnim = false)
-        {
-            if (msgs.TryGetValue(player, out List<Msg> msg))
-            {
-                foreach (Msg item in msg.Where(x => x.id == id).ToArray())
-                {
-                    if (item.animCH.IsRunning)
-                    {
-                        _ = Timing.KillCoroutines(item.animCH);
-                    }
-                    Msg o = msg[msg.IndexOf(item)];
-                    if (o.Removing || item.Removing)
-                    {
-                        return;
-                    }
-
-                    msg[msg.IndexOf(item)] = o;
-                    o.Removing = true;
-                    item.Removing = true;
-                    if (noAnim)
-                    {
-                        item.MsgOutSide.Remove();
-                        _ = msg.Remove(item);
-                    }
-                    else
-                    {
-                        o.animCH = Timing.RunCoroutine(SlideOut(item, player));
-                    }
-                }
-            }
-        }
-        public void RemoveMsg(Player player, Msg msg, bool noAnim = false)
-        {
-            if (msg.Removing)
+            if (target == null || canvas == null)
             {
                 return;
             }
 
-            msg.Removing = true;
-            if (msgs.TryGetValue(player, out List<Msg> Pmsgs))
+            DisplayElement visual = canvas.AddElement();
+            visual.Base = new VisualElement();
+            visual.BaseElement.name = "VisualElement";
+            visual.Position.Position = Position.Absolute;
+            visual.Position.Top = 0f;
+            visual.Position.Left = 0f;
+            visual.Position.Right = 0f;
+            visual.Position.Bottom = 0f;
+            visual.Size.Width = Length.Percent(100f);
+            visual.Size.Height = Length.Percent(100f);
+
+            DisplayElement container = visual.AddElement();
+            container.Base = new VisualElement();
+            container.BaseElement.name = "Container";
+            container.Position.Position = Position.Absolute;
+            container.Position.Right = Length.Percent(0f);
+            container.Position.Bottom = Length.Percent(9f);
+            container.Size.Width = Length.Percent(15f);
+            container.Size.Height = Length.Percent(71f);
+            container.Flex.Direction = FlexDirection.Column;
+            container.Flex.Shrink = 0f;
+            container.Align.JustifyContent = Justify.FlexEnd;
+            container.Display.Overflow = Overflow.Hidden;
+
+            if (!Boards.TryGetValue(target, out MsgBoard board))
             {
-                if (msg.animCH.IsRunning)
+                board = new MsgBoard();
+                Boards[target] = board;
+            }
+
+            board.Container = container;
+            board.Slots = new MsgSlot[TotalSlots];
+            for (int i = 0; i < TotalSlots; i++)
+            {
+                board.Slots[i] = CreateSlot(container, i);
+            }
+        }
+
+        private static MsgSlot CreateSlot(DisplayElement container, int index)
+        {
+            DisplayElement root = container.AddElement();
+            root.Base = new VisualElement();
+            root.BaseElement.name = "MsgOutSide_" + index;
+            root.Position.Position = Position.Relative;
+            root.Size.Width = Length.Percent(100f);
+            root.Size.MinHeight = Length.Percent(11f);
+            root.Flex.Shrink = 0f;
+            root.Spacing.MarginBottom = 8f;
+            root.Background.Color = new Color(0f, 0f, 0f, 0.671f);
+            root.Border.Radius = 8f;
+            root.Display.Display = DisplayStyle.None;
+
+            DisplayElement row = root.AddElement();
+            row.Base = new VisualElement();
+            row.BaseElement.name = "row_" + index;
+            row.Position.Position = Position.Relative;
+            row.Spacing.MarginTop = 8f;
+            row.Spacing.MarginLeft = Length.Percent(6f);
+            row.Size.Width = Length.Percent(87f);
+            row.Size.Height = 24f;
+            row.Flex.Direction = FlexDirection.Row;
+            row.Align.AlignItems = Align.Center;
+
+            DisplayElement notice = row.AddElement();
+            notice.Base = new VisualElement();
+            notice.BaseElement.name = "color_" + index;
+            notice.Position.Position = Position.Relative;
+            notice.Size.Width = 12f;
+            notice.Size.Height = 12f;
+            notice.Background.Color = new Color(0f, 1f, 0.9411765f, 1f);
+            notice.Border.Radius = Length.Percent(50f);
+
+            DisplayText title = row.AddText("");
+            title.Base = new Label();
+            title.BaseElement.name = "title_" + index;
+            title.Position.Position = Position.Relative;
+            title.Position.Left = Length.Percent(3f);
+            title.Size.Width = Length.Percent(78f);
+            title.Text.Font = DisplayKit.Enums.FontType.RobotoLight;
+            title.Text.Color = new Color(0f, 1f, 0.7960784f, 1f);
+            title.Text.FontSize = 12f;
+            title.Text.Wrap = WhiteSpace.Normal;
+
+            DisplayText text = root.AddText("");
+            text.Base = new Label();
+            text.BaseElement.name = "MsgText_" + index;
+            text.Position.Position = Position.Relative;
+            text.Spacing.MarginTop = 4f;
+            text.Spacing.MarginBottom = 8f;
+            text.Spacing.MarginLeft = Length.Percent(3f);
+            text.Spacing.MarginRight = Length.Percent(3f);
+            text.Size.Width = Length.Percent(94f);
+            text.Flex.Grow = 0f;
+            text.Flex.Shrink = 1f;
+            text.Text.Color = new Color(23f / 255f, 1f, 0f, 1f);
+            text.Text.FontSize = 16;
+            text.Text.Font = DisplayKit.Enums.FontType.RobotoLight;
+            text.Text.Wrap = WhiteSpace.Normal;
+
+            return new MsgSlot
+            {
+                Root = root,
+                Notice = notice,
+                Title = title,
+                Text = text
+            };
+        }
+
+
+        public bool AddMsg(Player player, MsgArgs arg)
+        {
+            if (player == null || arg.Updater == null || arg.id == null)
+            {
+                return false;
+            }
+
+            if (!Boards.TryGetValue(player, out MsgBoard board))
+            {
+                board = new MsgBoard();
+                Boards[player] = board;
+            }
+
+            if (board.Slots != null)
+            {
+                for (int i = 0; i < board.Entries.Count; i++)
                 {
-                    _ = Timing.KillCoroutines(msg.animCH);
+                    if (board.Entries[i].Id == arg.id)
+                    {
+                        board.Entries[i].Updater = arg.Updater;
+                        board.Entries[i].StartTime = Time.time;
+                        board.Entries[i].Lifetime = arg.lifetime;
+                        return true;
+                    }
                 }
-                Msg o = Pmsgs[Pmsgs.IndexOf(msg)];
-                o.Removing = true;
-                msg.Removing = true;
-                Pmsgs[Pmsgs.IndexOf(msg)] = o;
+            }
+
+            board.Pending[arg.id] = arg;
+            if (board.QueuedIds.Add(arg.id))
+            {
+                if (board.Queue.Count >= MaxQueued && board.Queue.TryDequeue(out MsgArgs dropped, out _))
+                {
+                    board.QueuedIds.Remove(dropped.id);
+                    board.Pending.Remove(dropped.id);
+                }
+                board.Queue.Enqueue(arg, arg.Priority);
+            }
+            return true;
+        }
+
+        public void RemoveMsg(Player player, string id, bool noAnim = false)
+        {
+            if (player == null || id == null || !Boards.TryGetValue(player, out MsgBoard board))
+            {
+                return;
+            }
+
+            for (int i = 0; i < board.Entries.Count; i++)
+            {
+                MsgEntry entry = board.Entries[i];
+                if (entry.Id != id)
+                {
+                    continue;
+                }
+
+                board.Entries.RemoveAt(i);
                 if (noAnim)
                 {
-                    msg.MsgOutSide.Remove();
-                    _ = Pmsgs.Remove(msg);
+                    ReleaseSlot(entry.Slot);
                 }
                 else
                 {
-                    o.animCH = Timing.RunCoroutine(SlideOut(msg, player));
+                    PlaySlideOutInPlace(entry.Slot);
                 }
+                return;
             }
         }
-        public static Dictionary<Player, List<Msg>> msgs = new();
-        private void internalAddMsg(DisplayElement container, Player player, MsgArgs args)
-        {
-            Msg m = new()
-            {
-                id = args.id,
-                Updater = args.Updater
-            };
-            if (msgs.TryGetValue(player, out List<Msg> existing))
-            {
-                Msg old = existing.FirstOrDefault(m => m.id == args.id);
-                if (old != null)
-                {
-                    RemoveMsg(player, old);
-                }
-            }
-            m.MsgOutSide = CreateMsgNode(container);
-            MsgUpdateResult re = m.Updater?.Invoke(player);
-            m.MsgNoticeCircle = m.MsgOutSide.Children.OfType<DisplayElement>().FirstOrDefault();
-            List<DisplayText> texts = m.MsgOutSide.Children.OfType<DisplayText>().ToList();
-            m.MsgText = texts.FirstOrDefault();
-            m.MsgTitle = texts.Skip(1).FirstOrDefault();
-            if (m.MsgText != null)
-            {
-                m.MsgText.Content = $"[{m.startTime + m.lifetime - Time.time:F0}]" + re.Content;
-            }
-            if (m.MsgTitle != null)
-            {
-                m.MsgTitle.Content = re.Title;
-            }
-            if (m.MsgNoticeCircle != null)
-            {
-                m.MsgNoticeCircle.Background.Color = re.NoticeCircleColor;
-            }
-            m.startTime = Time.time;
-            m.lifetime = args.lifetime;
-            m.animCH = Timing.RunCoroutine(SlideIn(m.MsgOutSide));
-            msgs[player].Add(m);
-        }
-        public static Dictionary<Player, PriorityQueue<MsgArgs, int>> msgQueues = new();
 
-        public override void Update(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
+
+        public override void Update(Player player, IDisplayElement canvas)
         {
-            Player player = Player.Get(target.ReferenceHub);
+            if (player == null || !Boards.TryGetValue(player, out MsgBoard board) || board.Slots == null)
+            {
+                return;
+            }
+
             try
             {
-                DisplayElement container = canvas.Children.OfType<DisplayElement>().FirstOrDefault();
-                if (container == null || !msgs.TryGetValue(player, out List<Msg> msg))
+                Expire(board);
+                PumpQueue(board);
+
+                if (!HasLockedSlot(board))
                 {
-                    return;
+                    Reflow(board);
                 }
 
-                while (msg.Count >= 6)
-                {
-                    RemoveMsg(player, msg[0]);
-                }
-                if (msgQueues.TryGetValue(player, out PriorityQueue<MsgArgs, int> re))
-                {
-                    while (msg.Count < 6 && re.TryDequeue(out MsgArgs arg, out _))
-                    {
-                        internalAddMsg(container, player, arg);
-                    }
-                }
-
-                for (int i = msg.Count - 1; i >= 0; i--)
-                {
-                    Msg item = msg[i];
-                    try
-                    {
-                        MsgUpdateResult msgUpdateResult = item.Updater?.Invoke(player);
-                        string content = $"[{item.startTime + item.lifetime - Time.time:F0}]" + msgUpdateResult.Content;
-                        if (item.MsgText != null && content != item.MsgText.Content)
-                        {
-                            item.MsgText.Content = content;
-                        }
-
-                        if (item.MsgTitle != null && msgUpdateResult.Title != item.MsgTitle.Content)
-                        {
-                            item.MsgTitle.Content = msgUpdateResult.Title;
-                        }
-
-                        if (item.MsgNoticeCircle != null && msgUpdateResult.NoticeCircleColor != item.MsgNoticeCircle.Background.Color)
-                        {
-                            item.MsgNoticeCircle.Background.Color = msgUpdateResult.NoticeCircleColor;
-                        }
-
-                        if (Time.time > item.startTime + item.lifetime)
-                        {
-                            RemoveMsg(player, item);
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                        Logger.Error($"When updatingmsg:{player}'s {item.id} {e}");
-                    }
-                }
+                Render(board, player);
             }
             catch (Exception e)
             {
-                Logger.Error(e);
+                Logger.Error($"Failed to update ui at pass_player:{player} in id: {Id} due:{e}");
             }
+        }
+
+        private static void Expire(MsgBoard board)
+        {
+            for (int i = board.Entries.Count - 1; i >= 0; i--)
+            {
+                MsgEntry entry = board.Entries[i];
+                if (Time.time > entry.StartTime + entry.Lifetime)
+                {
+                    board.Entries.RemoveAt(i);
+                    PlaySlideOutInPlace(entry.Slot);
+                }
+            }
+        }
+
+        private static void PumpQueue(MsgBoard board)
+        {
+            while (board.Queue.TryDequeue(out MsgArgs queued, out _))
+            {
+                if (queued.id == null)
+                {
+                    continue;
+                }
+
+                board.QueuedIds.Remove(queued.id);
+                if (!board.Pending.TryGetValue(queued.id, out MsgArgs args))
+                {
+                    continue;
+                }
+                board.Pending.Remove(queued.id);
+
+                MsgEntry existing = null;
+                for (int i = 0; i < board.Entries.Count; i++)
+                {
+                    if (board.Entries[i].Id == args.id)
+                    {
+                        existing = board.Entries[i];
+                        break;
+                    }
+                }
+
+                if (existing != null)
+                {
+                    existing.Updater = args.Updater;
+                    existing.StartTime = Time.time;
+                    existing.Lifetime = args.lifetime;
+                    continue;
+                }
+
+                while (board.Entries.Count >= MaxVisible)
+                {
+                    MsgEntry oldest = board.Entries[0];
+                    board.Entries.RemoveAt(0);
+                    PlaySlideOutInPlace(oldest.Slot);
+                }
+
+                MsgSlot slot = FindFreeSlot(board);
+                if (slot == null)
+                {
+                    board.Pending[args.id] = args;
+                    if (board.QueuedIds.Add(args.id))
+                    {
+                        board.Queue.Enqueue(args, args.Priority);
+                    }
+                    break;
+                }
+
+                MsgEntry entry = new()
+                {
+                    Id = args.id,
+                    Updater = args.Updater,
+                    StartTime = Time.time,
+                    Lifetime = args.lifetime,
+                    Slot = slot
+                };
+
+                slot.Entry = entry;
+                board.Entries.Add(entry);
+            }
+        }
+
+        private static void Reflow(MsgBoard board)
+        {
+            bool aligned = true;
+            for (int i = 0; i < board.Entries.Count; i++)
+            {
+                if (board.Entries[i].Slot != board.Slots[i])
+                {
+                    aligned = false;
+                    break;
+                }
+            }
+
+            if (aligned)
+            {
+                for (int j = board.Entries.Count; j < TotalSlots; j++)
+                {
+                    if (board.Slots[j].Entry != null)
+                    {
+                        aligned = false;
+                        break;
+                    }
+                }
+            }
+
+            if (aligned)
+            {
+                return;
+            }
+
+            for (int j = 0; j < TotalSlots; j++)
+            {
+                board.Slots[j].Entry = null;
+            }
+
+            for (int i = 0; i < board.Entries.Count; i++)
+            {
+                MsgSlot slot = board.Slots[i];
+                slot.Entry = board.Entries[i];
+                board.Entries[i].Slot = slot;
+                if (!slot.Visible)
+                {
+                    slot.InstantShow = true;
+                }
+            }
+        }
+
+        private static void Render(MsgBoard board, Player player)
+        {
+            board.Tick++;
+            bool fullSync = (board.Tick % FullSyncEveryTicks) == 0;
+
+            for (int i = 0; i < board.Entries.Count; i++)
+            {
+                MsgEntry entry = board.Entries[i];
+                MsgSlot slot = entry.Slot;
+                if (slot == null)
+                {
+                    continue;
+                }
+
+                MsgUpdateResult result = entry.Updater?.Invoke(player) ?? new MsgUpdateResult();
+                entry.Last = result;
+
+                if (!slot.Visible)
+                {
+                    if (slot.InstantShow)
+                    {
+                        ShowSlotInstant(slot);
+                    }
+                    else
+                    {
+                        ShowSlot(slot);
+                    }
+                }
+
+                bool force = fullSync || slot.NeedsSync;
+                if (force)
+                {
+                    slot.Root.Display.Display = DisplayStyle.Flex;
+                }
+
+                ApplyContent(slot, result, entry.StartTime, entry.Lifetime, force);
+                slot.NeedsSync = false;
+            }
+
+            for (int j = 0; j < TotalSlots; j++)
+            {
+                MsgSlot slot = board.Slots[j];
+                if (slot.Locked)
+                {
+                    continue;
+                }
+                if (slot.Entry == null && slot.Visible)
+                {
+                    HideSlot(slot);
+                }
+            }
+        }
+
+        private static void ApplyContent(MsgSlot slot, MsgUpdateResult result, float startTime, float lifetime, bool force)
+        {
+            float remaining = Mathf.Max(0f, startTime + lifetime - Time.time);
+
+            string title = string.IsNullOrEmpty(result?.Title) ? " " : result.Title;
+            if (force || slot.Title.Content != title)
+            {
+                slot.Title.Content = title;
+            }
+
+            string text = $"[{remaining:F0}]" + (result?.Content ?? string.Empty);
+            if (force || slot.Text.Content != text)
+            {
+                slot.Text.Content = text;
+            }
+
+            if (result != null && (force || slot.Notice.Background.Color != result.NoticeCircleColor))
+            {
+                slot.Notice.Background.Color = result.NoticeCircleColor;
+            }
+        }
+
+
+        private static bool HasLockedSlot(MsgBoard board)
+        {
+            for (int i = 0; i < TotalSlots; i++)
+            {
+                if (board.Slots[i].Locked)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static MsgSlot FindFreeSlot(MsgBoard board)
+        {
+            for (int i = 0; i < TotalSlots; i++)
+            {
+                MsgSlot slot = board.Slots[i];
+                if (!slot.Visible && !slot.Locked)
+                {
+                    return slot;
+                }
+            }
+            return null;
+        }
+
+        private static void ReleaseSlot(MsgSlot slot)
+        {
+            if (slot == null)
+            {
+                return;
+            }
+
+            slot.Entry = null;
+            slot.Locked = false;
+            if (slot.Anim.IsRunning)
+            {
+                _ = Timing.KillCoroutines(slot.Anim);
+            }
+            HideSlot(slot);
+        }
+
+
+        private static void ShowSlot(MsgSlot slot)
+        {
+            if (slot.Visible)
+            {
+                return;
+            }
+
+            slot.Visible = true;
+            slot.InstantShow = false;
+            slot.NeedsSync = true;
+            slot.Root.Size.MinHeight = Length.Percent(11f);
+            slot.Root.Size.Height = new StyleLength(StyleKeyword.Null);
+            slot.Root.Display.Display = DisplayStyle.Flex;
+            slot.Root.Transform.Translate = new Translate(SlideDistance, 0, 0);
+            slot.Root.Transform.Scale = new StyleScale(new Vector3(1, 1, 1));
+
+            if (slot.Anim.IsRunning)
+            {
+                _ = Timing.KillCoroutines(slot.Anim);
+            }
+            slot.Anim = Timing.RunCoroutine(SlideIn(slot));
+        }
+
+        private static void ShowSlotInstant(MsgSlot slot)
+        {
+            slot.Visible = true;
+            slot.InstantShow = false;
+            slot.NeedsSync = true;
+            if (slot.Anim.IsRunning)
+            {
+                _ = Timing.KillCoroutines(slot.Anim);
+            }
+
+            slot.Root.Size.MinHeight = Length.Percent(11f);
+            slot.Root.Size.Height = new StyleLength(StyleKeyword.Null);
+            slot.Root.Display.Display = DisplayStyle.Flex;
+            slot.Root.Transform.Translate = new Translate(0, 0, 0);
+            slot.Root.Transform.Scale = new StyleScale(new Vector3(1, 1, 1));
+        }
+
+        private static void HideSlot(MsgSlot slot)
+        {
+            if (!slot.Visible)
+            {
+                return;
+            }
+
+            slot.Visible = false;
+            if (slot.Anim.IsRunning)
+            {
+                _ = Timing.KillCoroutines(slot.Anim);
+            }
+
+            slot.Root.Display.Display = DisplayStyle.None;
+            slot.Root.Transform.Translate = new Translate(0, 0, 0);
+            slot.Root.Transform.Scale = new StyleScale(new Vector3(1, 1, 1));
+        }
+
+        private static void PlaySlideOutInPlace(MsgSlot slot)
+        {
+            if (slot == null || slot.Locked)
+            {
+                return;
+            }
+
+            slot.Entry = null;
+
+            if (!slot.Visible)
+            {
+                return;
+            }
+
+            slot.Locked = true;
+            if (slot.Anim.IsRunning)
+            {
+                _ = Timing.KillCoroutines(slot.Anim);
+            }
+            slot.Anim = Timing.RunCoroutine(SlideOut(slot));
+        }
+
+        private static IEnumerator<float> SlideIn(MsgSlot slot)
+        {
+            float elapsed = 0f;
+            while (elapsed < SlideInDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / SlideInDuration);
+                t = 1f - Mathf.Pow(1f - t, 3f);
+                slot.Root.Transform.Translate = new Translate(Mathf.Lerp(SlideDistance, 0f, t), 0, 0);
+                yield return Timing.WaitForSeconds(0.05f);
+            }
+
+            slot.Root.Transform.Translate = new Translate(0, 0, 0);
+        }
+
+        private static IEnumerator<float> SlideOut(MsgSlot slot)
+        {
+            float elapsed = 0f;
+            while (elapsed < SlideOutDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / SlideOutDuration);
+                t = 1f - Mathf.Pow(1f - t, 3f);
+                float shrink = 1f - t;
+                slot.Root.Size.Height = Length.Percent(11f * shrink);
+                slot.Root.Size.MinHeight = Length.Percent(11f * shrink);
+                slot.Root.Transform.Translate = new Translate(Mathf.Lerp(0f, SlideDistance, t), 0, 0);
+                slot.Root.Transform.Scale = new StyleScale(new Vector3(1, shrink, 1));
+                yield return Timing.WaitForSeconds(0.05f);
+            }
+
+            slot.Locked = false;
+            slot.Visible = false;
+            slot.Entry = null;
+            slot.Root.Size.Height = Length.Percent(0f);
+            slot.Root.Size.MinHeight = Length.Percent(0f);
+            slot.Root.Display.Display = DisplayStyle.None;
+            slot.Root.Transform.Translate = new Translate(0, 0, 0);
+            slot.Root.Transform.Scale = new StyleScale(new Vector3(1, 1, 1));
+        }
+
+        public override void DestroyNodes(Player target, DisplayCanvas canvas)
+        {
+            if (target != null)
+            {
+                _ = Boards.Remove(target);
+            }
+            base.DestroyNodes(target, canvas);
         }
     }
 
@@ -448,6 +764,7 @@ namespace NS_site27_api.Modules.MessageModule
             return true;
         }
     }
+
     public static class PlayerMessageHelper
     {
         private static void AddHint(Player player, string id, float time, Func<Player, MsgUpdateResult> updater, int priority = 0)
@@ -497,33 +814,14 @@ namespace NS_site27_api.Modules.MessageModule
             PlayerMessageLayer.Instance.RemoveMsg(player, id);
         }
     }
+
     public class MsgUpdateResult
     {
         public Color NoticeCircleColor = Color.green;
         public string Title = "";
         public string Content = "";
     }
-    public class Msg
-    {
-        public string id;
-        public Func<Player, MsgUpdateResult> Updater;
-        public float startTime;
-        public float lifetime;
-        public DisplayElement MsgOutSide;
-        public DisplayText MsgText;
-        public DisplayText MsgTitle;
-        public DisplayElement MsgNoticeCircle;
-        public CoroutineHandle animCH;
-        public override bool Equals(object obj)
-        {
-            return obj is Msg other && id == other.id;
-        }
-        public override int GetHashCode()
-        {
-            return id.GetHashCode();
-        }
-        public bool Removing;
-    }
+
     public struct MsgArgs
     {
         public string id;
@@ -539,6 +837,7 @@ namespace NS_site27_api.Modules.MessageModule
             return id.GetHashCode();
         }
     }
+
     public enum PriorityLevel : int
     {
         Lowest = 0,
@@ -547,6 +846,7 @@ namespace NS_site27_api.Modules.MessageModule
         High = 45,
         Highest = 100,
     }
+
     [CommandHandler(typeof(RemoteAdminCommandHandler))]
     public class SendPrivateTip : ICommand
     {

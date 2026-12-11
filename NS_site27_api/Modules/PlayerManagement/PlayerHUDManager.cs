@@ -3,6 +3,7 @@ using LabApi.Events.Arguments.Scp914Events;
 using LabApi.Events.Arguments.ServerEvents;
 using LabApi.Events.Arguments.WarheadEvents;
 using LabApi.Events.Handlers;
+using LabApi.Features.Extensions;
 using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
@@ -101,9 +102,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         private static bool IsScpRole(RoleTypeId role)
         {
-            return role is RoleTypeId.Scp173 or RoleTypeId.Scp106 or RoleTypeId.Scp049 or
-                   RoleTypeId.Scp079 or RoleTypeId.Scp096 or RoleTypeId.Scp0492 or
-                   RoleTypeId.Scp939 or RoleTypeId.Scp3114;
+            return role.IsScp();
         }
 
         public static void RegisterPlayer(Player player)

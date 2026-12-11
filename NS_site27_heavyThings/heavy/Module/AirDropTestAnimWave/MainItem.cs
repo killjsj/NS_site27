@@ -4,6 +4,7 @@ using Exiled.API.Features.Attributes;
 using Exiled.API.Features.Spawn;
 using Exiled.Events.EventArgs.Player;
 using Exiled.Events.EventArgs.Scp1509;
+using InventorySystem.Items;
 using MEC;
 using NS_site27_api.Modules.CustomRolePlus;
 using NS_site27_heavy.heavy.Module.testing;

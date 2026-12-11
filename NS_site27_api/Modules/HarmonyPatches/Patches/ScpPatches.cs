@@ -37,48 +37,33 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
     [HarmonyPatch(typeof(PlayerRoles.Voice.Intercom))]
     public class IntercomPatch
     {
+        private static readonly MethodInfo CheckRangeMethod = AccessTools.Method(typeof(Intercom), "CheckRange", new[] { typeof(ReferenceHub) });
+
         [HarmonyPatch("CheckPlayer", typeof(ReferenceHub))]
-        [HarmonyTranspiler]
-        public static IEnumerable<CodeInstruction> CheckPlayerTranspiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+        [HarmonyPrefix]
+        public static bool Prefix(Intercom __instance, ReferenceHub hub, ref bool __result)
         {
-            List<CodeInstruction> codes = new(instructions);
-            int rangeCallIndex = codes.FindIndex(code =>
-                code.opcode == OpCodes.Call && code.operand is MethodInfo method && method.Name == "CheckRange");
-            int muteCallIndex = codes.FindIndex(code =>
-                code.opcode == OpCodes.Call && code.operand is MethodInfo method && method.Name == "IsMuted");
-
-            if (rangeCallIndex < 0 || rangeCallIndex + 1 >= codes.Count || muteCallIndex < 2
-                || !(codes[rangeCallIndex + 1].opcode == OpCodes.Brtrue || codes[rangeCallIndex + 1].opcode == OpCodes.Brtrue_S)
-                || codes[rangeCallIndex + 1].operand is not Label rangeSuccessLabel
-                || codes[muteCallIndex - 2].opcode != OpCodes.Ldarg_1
-                || codes[muteCallIndex - 1].opcode != OpCodes.Ldc_I4_1)
+            if (IsAuthorizedScp(__instance, hub))
             {
-                return codes;
+                __result = true;
+                return false;
+            }
+            return true;
+        }
+
+        public static bool IsAuthorizedScp(Intercom intercom, ReferenceHub hub)
+        {
+            if (IsAuthorizedScp079(hub))
+            {
+                return true;
             }
 
-            int rangeSuccessIndex = codes.FindIndex(code => code.labels.Contains(rangeSuccessLabel));
-            if (rangeSuccessIndex < 0)
-            {
-                return codes;
-            }
-
-            Label muteCheckLabel = generator.DefineLabel();
-            codes[muteCallIndex - 2].labels.Add(muteCheckLabel);
-
-            CodeInstruction authorizationCheck = new(OpCodes.Ldarg_1);
-            authorizationCheck.labels.AddRange(codes[rangeSuccessIndex].labels);
-            authorizationCheck.blocks.AddRange(codes[rangeSuccessIndex].blocks);
-            codes[rangeSuccessIndex].labels.Clear();
-            codes[rangeSuccessIndex].blocks.Clear();
-
-            codes.InsertRange(rangeSuccessIndex, new[]
-            {
-                authorizationCheck,
-                new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(IntercomPatch), nameof(IsAuthorizedScp079))),
-                new CodeInstruction(OpCodes.Brtrue, muteCheckLabel),
-            });
-
-            return codes;
+            Player player = hub == null ? null : Player.Get(hub);
+            return player != null
+                && ScpToPlayerChat.TalkTohumanScp.Contains(player)
+                && intercom != null
+                && CheckRangeMethod != null
+                && (bool)CheckRangeMethod.Invoke(intercom, new object[] { hub });
         }
 
         public static bool IsAuthorizedScp079(ReferenceHub hub)

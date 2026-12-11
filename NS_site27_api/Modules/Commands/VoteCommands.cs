@@ -14,22 +14,7 @@ namespace NS_site27_api.Modules.Commands
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
-            Player player = Player.Get(sender);
-            if (player == null || !VotingModule.IsVoting)
-            {
-                response = "No active vote.";
-                return false;
-            }
-
-            if (VotingModule.VoteControl[0].Contains(player) || VotingModule.VoteControl[1].Contains(player))
-            {
-                response = "Already voted.";
-                return false;
-            }
-
-            VotingModule.VoteControl[0].Add(player);
-            response = "Voted YES.";
-            return true;
+            return VotingModule.CastVote(Player.Get(sender), true, out response);
         }
     }
 
@@ -42,22 +27,60 @@ namespace NS_site27_api.Modules.Commands
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
+            return VotingModule.CastVote(Player.Get(sender), false, out response);
+        }
+    }
+
+    [CommandHandler(typeof(ClientCommandHandler))]
+    public class VoteCommand : ICommand
+    {
+        public string Command => "vote";
+        public string[] Aliases => new[] { "v" };
+        public string Description => "投票：vote yes/no/abstain/status";
+
+        public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
+        {
             Player player = Player.Get(sender);
-            if (player == null || !VotingModule.IsVoting)
+            if (player == null)
             {
-                response = "No active vote.";
+                response = "无法识别玩家。";
                 return false;
             }
 
-            if (VotingModule.VoteControl[0].Contains(player) || VotingModule.VoteControl[1].Contains(player))
+            if (arguments.Count == 0)
             {
-                response = "Already voted.";
+                response = VotingModule.GetVoteStatus(player);
+                return true;
+            }
+
+            if (arguments.Count != 1)
+            {
+                response = "用法：.vote <yes|no|abstain|status>";
                 return false;
             }
 
-            VotingModule.VoteControl[1].Add(player);
-            response = "Voted NO.";
-            return true;
+            switch (arguments.At(0).ToLowerInvariant())
+            {
+                case "yes":
+                case "y":
+                case "赞成":
+                    return VotingModule.CastVote(player, true, out response);
+                case "no":
+                case "n":
+                case "反对":
+                    return VotingModule.CastVote(player, false, out response);
+                case "abstain":
+                case "withdraw":
+                case "撤回":
+                    return VotingModule.Abstain(player, out response);
+                case "status":
+                case "状态":
+                    response = VotingModule.GetVoteStatus(player);
+                    return true;
+                default:
+                    response = "用法：.vote <yes|no|abstain|status>";
+                    return false;
+            }
         }
     }
 }

@@ -284,23 +284,7 @@ namespace NS_site27_api.Modules.SettingManagement
         /// <remarks>This method is used to sync new settings with players.</remarks>
         public static IEnumerable<SettingBase> Register(IEnumerable<SettingBase> settings, Func<Player, bool> predicate = null)
         {
-            IEnumerable<IGrouping<HeaderSetting, SettingBase>> grouped = settings.Where(s => s != null).GroupBy(s => s.Header);
-
-            List<SettingBase> result = new();
-
-            // Group settings by headers
-            foreach (IGrouping<HeaderSetting, SettingBase> grouping in grouped)
-            {
-                if (grouping.Key != null)
-                {
-                    result.Add(grouping.Key);
-                }
-
-                result.AddRange(grouping);
-            }
-
-            ServerSpecificSettingsSync.DefinedSettings = (ServerSpecificSettingsSync.DefinedSettings ?? Array.Empty<ServerSpecificSettingBase>()).Concat(result.Select(s => s.Base)).ToArray();
-            Settings.AddRange(result);
+            List<SettingBase> result = RegisterDefinitions(settings);
 
             if (predicate == null)
             {
@@ -323,12 +307,22 @@ namespace NS_site27_api.Modules.SettingManagement
         /// <remarks>This method is used to sync new settings with players.</remarks>
         public static IEnumerable<SettingBase> Register(Player player, IEnumerable<SettingBase> settings)
         {
-            IEnumerable<IGrouping<HeaderSetting, SettingBase>> grouped = settings.Where(s => s != null).GroupBy(s => s.Header);
+            List<SettingBase> result = RegisterForPlayer(player, settings).ToList();
 
+            SendToPlayer(player);
+
+            return result;
+        }
+
+        internal static IEnumerable<SettingBase> RegisterForPlayer(Player player, IEnumerable<SettingBase> settings)
+        {
+            return RegisterDefinitions(settings);
+        }
+
+        private static List<SettingBase> RegisterDefinitions(IEnumerable<SettingBase> settings)
+        {
             List<SettingBase> result = new();
-
-            // Group settings by headers
-            foreach (IGrouping<HeaderSetting, SettingBase> grouping in grouped)
+            foreach (IGrouping<HeaderSetting, SettingBase> grouping in (settings ?? Enumerable.Empty<SettingBase>()).Where(s => s != null).GroupBy(s => s.Header))
             {
                 if (grouping.Key != null)
                 {
@@ -338,11 +332,21 @@ namespace NS_site27_api.Modules.SettingManagement
                 result.AddRange(grouping);
             }
 
-            ServerSpecificSettingsSync.DefinedSettings = (ServerSpecificSettingsSync.DefinedSettings ?? Array.Empty<ServerSpecificSettingBase>()).Concat(result.Select(s => s.Base)).ToArray();
-            Settings.AddRange(result);
+            List<ServerSpecificSettingBase> definitions = (ServerSpecificSettingsSync.DefinedSettings ?? Array.Empty<ServerSpecificSettingBase>()).ToList();
+            foreach (SettingBase setting in result)
+            {
+                if (!definitions.Any(existing => existing.SettingId == setting.Id && existing.GetType() == setting.Base.GetType()))
+                {
+                    definitions.Add(setting.Base);
+                }
 
-            SendToPlayer(player);
+                if (!Settings.Any(existing => existing.Id == setting.Id && existing.Base.GetType() == setting.Base.GetType()))
+                {
+                    Settings.Add(setting);
+                }
+            }
 
+            ServerSpecificSettingsSync.DefinedSettings = definitions.ToArray();
             return result;
         }
 

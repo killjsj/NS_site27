@@ -137,7 +137,7 @@ namespace NS_site27_api.Modules.MessageModule
             container.BaseElement.name = "Container";
             container.Position.Position = Position.Absolute;
             container.Position.Right = Length.Percent(0f);
-            container.Position.Bottom = Length.Percent(9f);
+            container.Position.Bottom = Length.Percent(11f);
             container.Size.Width = Length.Percent(15f);
             container.Size.Height = Length.Percent(71f);
             container.Flex.Direction = FlexDirection.Column;
@@ -190,8 +190,15 @@ namespace NS_site27_api.Modules.MessageModule
             notice.Position.Position = Position.Relative;
             notice.Size.Width = 12f;
             notice.Size.Height = 12f;
+            notice.Size.MinWidth = 12f;
+            notice.Size.MaxWidth = 12f;
+            notice.Size.MinHeight = 12f;
+            notice.Size.MaxHeight = 12f;
+            notice.Flex.Grow = 0f;
+            notice.Flex.Shrink = 0f;
+            notice.Align.AlignSelf = Align.Center;
             notice.Background.Color = new Color(0f, 1f, 0.9411765f, 1f);
-            notice.Border.Radius = Length.Percent(50f);
+            notice.Border.Radius = 6f;
 
             DisplayText title = row.AddText("");
             title.Base = new Label();

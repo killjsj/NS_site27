@@ -1,8 +1,9 @@
-﻿using AudioManagerAPI.Features.Enums;
+using AudioManagerAPI.Features.Enums;
 using AudioManagerAPI.Speakers.State;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Features.Extensions;
 using LabApi.Features.Wrappers;
+using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MessageModule;
 using NS_site27_api.Modules.SettingManagement;
@@ -17,39 +18,68 @@ using YamlDotNet.Serialization;
 
 namespace NS_site27_api.Modules.PlayerManagement
 {
-    internal class ScpToPlayerChat : ModuleBase<ScpToPlayerChatConfig>
+    public class ScpToPlayerChat : ModuleBase<ScpToPlayerChatConfig>
     {
         public static ScpToPlayerChat Instance { get; private set; }
         public override string ModuleName => "ScpToPlayerChat";
+        private static CoroutineHandle _scp079IntercomCleanup;
+        private static readonly Dictionary<ReferenceHub, float> Scp079LastVoiceTime = new();
 
         public override void OnDisable()
         {
             LabApi.Events.Handlers.PlayerEvents.ChangingRole -= OnChangingRole;
             VoiceSetting = null;
             LabApi.Events.Handlers.PlayerEvents.SendingVoiceMessage -= VoiceChatting;
+            if (_scp079IntercomCleanup.IsRunning)
+            {
+                Timing.KillCoroutines(_scp079IntercomCleanup);
+            }
+            Scp079LastVoiceTime.Clear();
+            Scp079AllowIntercom.Clear();
+            Instance = null;
         }
 
         public override void OnEnable()
         {
+            Instance = this;
             VoiceSetting = new KeybindSetting(Config.SettingId, "SCP对人类语音", UnityEngine.KeyCode.V, false, false, "按下此键可以让SCP的语音对人类可听", 255, null, (p, sb) =>
             {
                 if (p != null && p.IsSCP && sb != null && sb.Id == Config.SettingId && sb is KeybindSetting keybind && keybind.IsPressed)
                 {
                     _ = !TalkTohumanScp.Contains(p) ? TalkTohumanScp.Add(p) : TalkTohumanScp.Remove(p);
-                    string str = TalkTohumanScp.Contains(p) ? "<color=green><size=20>已开启 SCP对人类语音</size></color>" : "<color=red><size=20>已关闭 SCP对人类语音</size></color>";
+                    string str = TalkTohumanScp.Contains(p) ? "<color=green>已开启 SCP对人类语音</size></color>" : "<color=red>已关闭 SCP对人类语音</size></color>";
                     p.RemoveHint("scphumantalk");
                     p.AddHint("scphumantalk", 3, x => new MsgUpdateResult() { Content = str, Title = "scpTalkToHuman" });
 
                 }
             });
+            _scp079IntercomCleanup = Timing.RunCoroutine(CleanupScp079Intercom());
             LabApi.Events.Handlers.PlayerEvents.ChangingRole += OnChangingRole;
             LabApi.Events.Handlers.PlayerEvents.SendingVoiceMessage += VoiceChatting;
         }
         public static void OnChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            if (ev.IsAllowed && !ev.NewRole.IsScp() && ev.Player.Role.GetTeam() == Team.SCPs)
+            if (!ev.IsAllowed || ev.Player == null || VoiceSetting == null)
             {
-                SettingManager.Instance.UnregisterForPlayer(ev.Player, VoiceSetting);
+                return;
+            }
+
+            if (ev.OldRole.RoleTypeId == RoleTypeId.Scp079 && ev.NewRole != RoleTypeId.Scp079)
+            {
+                Scp079AllowIntercom.Remove(ev.Player.ReferenceHub);
+                Scp079LastVoiceTime.Remove(ev.Player.ReferenceHub);
+            }
+
+            SettingManager settingManager = SettingManager.Instance;
+            if (settingManager == null)
+            {
+                Log.Warn("ScpToPlayerChat cannot register its keybind because SettingManager is not enabled.");
+                return;
+            }
+
+            if (!ev.NewRole.IsScp() && ev.OldRole.Team == Team.SCPs)
+            {
+                settingManager.UnregisterForPlayer(ev.Player, VoiceSetting);
                 _ = TalkTohumanScp.Remove(ev.Player);
                 if (ScpToSpeaker.TryGetValue(ev.Player, out SpeakerToy speakerToy))
                 {
@@ -58,16 +88,34 @@ namespace NS_site27_api.Modules.PlayerManagement
                     ScpToSpeaker[ev.Player] = null;
                 }
             }
-            if (ev.IsAllowed && ev.NewRole.IsScp() && ev.Player.Role.GetTeam() != Team.SCPs && ev.NewRole != RoleTypeId.Scp079)
+            if (ev.NewRole.IsScp() && ev.OldRole.Team != Team.SCPs && ev.NewRole != RoleTypeId.Scp079)
             {
                 _ = TalkTohumanScp.Remove(ev.Player);
-                SettingManager.Instance.RegisterForPlayer(ev.Player, VoiceSetting);
+                settingManager.RegisterForPlayer(ev.Player, VoiceSetting);
             }
         }
         public static HashSet<Player> TalkTohumanScp = new();
         public static HashSet<ReferenceHub> Scp079AllowIntercom = new();
         public static Dictionary<Player, LabApi.Features.Wrappers.SpeakerToy> ScpToSpeaker = new();
         public static SettingBase VoiceSetting { get; private set; }
+
+        private static IEnumerator<float> CleanupScp079Intercom()
+        {
+            while (true)
+            {
+                float now = Time.time;
+                foreach (KeyValuePair<ReferenceHub, float> entry in Scp079LastVoiceTime.ToArray())
+                {
+                    if (entry.Key == null || now - entry.Value >= 1f)
+                    {
+                        Scp079AllowIntercom.Remove(entry.Key);
+                        Scp079LastVoiceTime.Remove(entry.Key);
+                    }
+                }
+
+                yield return Timing.WaitForSeconds(0.05f);
+            }
+        }
 
         public static void VoiceChatting(PlayerSendingVoiceMessageEventArgs ev)
         {
@@ -121,9 +169,17 @@ namespace NS_site27_api.Modules.PlayerManagement
                     {
                         if (s079.CurrentCameraSync.TryGetCurrentCamera(out var cc))
                         {
-                            _ = cc.Room.Name == MapGeneration.RoomName.EzIntercom && (cc?.Label?.ToLower().Contains("panel") ?? false)
-                            ? Scp079AllowIntercom.Add(ev.Player.ReferenceHub)
-                            : Scp079AllowIntercom.Remove(ev.Player.ReferenceHub);
+                            ReferenceHub hub = ev.Player.ReferenceHub;
+                            if (cc.Room.Name == MapGeneration.RoomName.EzIntercom)
+                            {
+                                Scp079AllowIntercom.Add(hub);
+                                Scp079LastVoiceTime[hub] = Time.time;
+                            }
+                            else
+                            {
+                                Scp079AllowIntercom.Remove(hub);
+                                Scp079LastVoiceTime.Remove(hub);
+                            }
                         }
                         
                     }
@@ -132,7 +188,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
     }
 
-    internal class ScpToPlayerChatConfig : ModuleConfigBase
+    public class ScpToPlayerChatConfig : ModuleConfigBase
     {
         [YamlMember(Description = "语音设置ID")]
         public int SettingId { get; set; } = 12332;

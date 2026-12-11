@@ -199,7 +199,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             TeamShowDisplay.Position.Position = Position.Absolute;
             TeamShowDisplay.Size.Height = Length.Percent(29f);
             TeamShowDisplay.Size.Width = Length.Percent(22f);
-            TeamShowDisplay.Position.Right = Length.Percent(14f);
+            TeamShowDisplay.Position.Right = Length.Percent(12f);
             TeamShowDisplay.Text.Font = DisplayKit.Enums.FontType.RobotoLight;
 
             TeamShowDisplay.Position.Top = Length.Percent(64f);
@@ -586,12 +586,14 @@ namespace NS_site27_api.Modules.PlayerManagement
                 //&& !RoundEnd.IsIgnored(player.ReferenceHub)
                 )
             {
-                v += "<size=17><align=right>";
+                v += "<size=16><align=right>";
                 int ZombieCount = 0;
                 foreach (Player item in PlayerHUDManager.Scp)
                 {
                     float hp = item.Health;
                     float sh = item.HumeShield;
+                    var cn = item.Nickname;
+                    v += $"{(cn.Length > 7 ? $"{cn.Substring(0,7)}..." : cn)} :";
                     if (item.Role == RoleTypeId.Scp0492)
                     {
                         ZombieCount += 1;
@@ -657,9 +659,15 @@ namespace NS_site27_api.Modules.PlayerManagement
                         if (scp953.SubroutineModule.TryGetSubroutine(out Scp953EssenceController ec) && scp953.SubroutineModule.TryGetSubroutine(out Scp953DisguiseController dc))
                         {
                             v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>精华:{(ec.Essence.NormalizedValue * 100):F0}% ";
-                            if(scp953.CurDisguiseProcess.Target is Scp953RoleDisguise rf)
+                            if(scp953.CurDisguiseProcess.Target is Scp953RoleDisguise rf && rf.TargetRole != RoleTypeId.Scp953)
                             {
-                                v += $"<color=#00FFFF>伪装 {rf.TargetRole.RoleToString()}({(dc.CurrentNickname.Length > 6 ? $"{dc.CurrentNickname.Substring(0, 6)}..." : dc.CurrentNickname)})... 中</color> ";
+                                string currentNickname = dc.CurrentNickname ?? string.Empty;
+                                int nicknameStart = Math.Min(6, currentNickname.Length);
+                                int nicknameLength = Math.Min(11, currentNickname.Length - nicknameStart);
+                                string nickname = currentNickname.Length > 12
+                                    ? $"{currentNickname.Substring(nicknameStart, nicknameLength)}..."
+                                    : currentNickname.Substring(nicknameStart);
+                                v += $"<color=#00FFFF>伪装 {rf.TargetRole.RoleToString()}({nickname})... 中</color> ";
                             }
                             if (scp953.CurDisguiseProcess.InProgress)
                             {

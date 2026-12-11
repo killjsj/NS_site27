@@ -192,13 +192,15 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         public static void HandleSpectatorTracking(Player player, SpectatorRole spectatorRole)
         {
-            if (player == null || !player.IsReady)
+            if (player == null || !player.IsReady || spectatorRole == null)
             {
                 return;
             }
-            Player.TryGet(spectatorRole.SyncedSpectatedNetId, out Player spectatedPlayer);
-            spectatedPlayer = spectatedPlayer != null && spectatedPlayer.IsReady ? spectatedPlayer : player;
-            var target = spectatedPlayer;
+            Player.TryGet(spectatorRole.SyncedSpectatedNetId, out Player target);
+            if (target != null && !target.IsReady)
+            {
+                target = null;
+            }
 
             foreach (Player kv in SpecList.Keys.ToList())
             {
@@ -226,7 +228,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 }
             }
 
-            if (target == null || !target.IsReady)
+            if (target == null)
             {
                 return;
             }

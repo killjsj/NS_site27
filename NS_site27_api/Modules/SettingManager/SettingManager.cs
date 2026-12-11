@@ -1,6 +1,7 @@
 
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Features.Wrappers;
+using MEC;
 using NS_site27_api.Core;
 using System;
 using System.Collections.Generic;
@@ -20,6 +21,7 @@ namespace NS_site27_api.Modules.SettingManagement
         public override void OnEnable()
         {
             LabApi.Events.Handlers.PlayerEvents.Left += OnPlayerLeft;
+            LabApi.Events.Handlers.PlayerEvents.Joined += OnPlayerJoined;
             ServerSpecificSettingsSync.ServerOnSettingValueReceived += SettingBase.OnSettingUpdated;
             Instance = this;
         }
@@ -28,6 +30,7 @@ namespace NS_site27_api.Modules.SettingManagement
         {
             MenuCache.Clear();
             LabApi.Events.Handlers.PlayerEvents.Left -= OnPlayerLeft;
+            LabApi.Events.Handlers.PlayerEvents.Joined -= OnPlayerJoined;
             ServerSpecificSettingsSync.ServerOnSettingValueReceived -= SettingBase.OnSettingUpdated;
 
             PlayerMenuCache.Clear();
@@ -36,6 +39,43 @@ namespace NS_site27_api.Modules.SettingManagement
         private void OnPlayerLeft(PlayerLeftEventArgs ev)
         {
             _ = PlayerMenuCache.Remove(ev.Player);
+        }
+
+        private void OnPlayerJoined(PlayerJoinedEventArgs ev)
+        {
+            Player player = ev.Player;
+            if (player == null)
+            {
+                return;
+            }
+
+            Timing.CallDelayed(1f, () =>
+            {
+                if (player == null || Instance == null)
+                {
+                    return;
+                }
+
+                List<SettingBase> menu = new();
+                if (MenuCache.Count > 0)
+                {
+                    menu.AddRange(MenuCache);
+                }
+
+                if (PlayerMenuCache.TryGetValue(player, out List<SettingBase> list) && list.Count > 0)
+                {
+                    menu.AddRange(list);
+                }
+
+                HashSet<int> seen = new();
+                menu = menu.Where(x => x != null && seen.Add(x.Id)).ToList();
+                if (menu.Count == 0)
+                {
+                    return;
+                }
+
+                SettingBase.SendToPlayer(player, menu);
+            });
         }
 
         public IEnumerable<SettingBase> Register(Player player, SettingBase setting, bool bypassCheck = false)
@@ -56,18 +96,27 @@ namespace NS_site27_api.Modules.SettingManagement
                 PlayerMenuCache[player] = playerMenu;
             }
 
-            List<SettingBase> result = SettingBase.Register(
+            List<SettingBase> result = SettingBase.RegisterForPlayer(
                 player,
-                settings.Where(x => bypassCheck || !playerMenu.Any(y => y.Id == x.Id))
+                (settings ?? Enumerable.Empty<SettingBase>()).Where(x => x != null && (bypassCheck || !playerMenu.Any(y => y.Id == x.Id)))
             ).ToList();
 
-            playerMenu.AddRange(result);
+            foreach (SettingBase setting in result)
+            {
+                if (!playerMenu.Any(existing => existing.Id == setting.Id))
+                {
+                    playerMenu.Add(setting);
+                }
+            }
+
+            SettingBase.SendToPlayer(player);
+            SettingBase.SendToPlayer(player, playerMenu);
             return result;
         }
 
         public IEnumerable<SettingBase> Unregister(Player player, SettingBase setting = null, bool bypassCheck = false)
         {
-            return Unregister(player, new SettingBase[] { setting }, bypassCheck);
+            return Unregister(player, setting == null ? null : new SettingBase[] { setting }, bypassCheck);
         }
 
         public IEnumerable<SettingBase> Unregister(Player player, IEnumerable<SettingBase> settings = null, bool bypassCheck = false)
@@ -82,12 +131,20 @@ namespace NS_site27_api.Modules.SettingManagement
                 return Enumerable.Empty<SettingBase>();
             }
 
-            List<SettingBase> result = SettingBase.Unregister(
-                player,
-                settings.Where(x => bypassCheck || playerMenu.Any(y => y.Id == x.Id))
-            ).ToList();
+            HashSet<int> settingIds = settings == null || !settings.Any(x => x != null)
+                ? null
+                : new HashSet<int>(settings.Where(x => x != null).Select(x => x.Id));
+            List<SettingBase> result = playerMenu
+                .Where(x => settingIds == null || settingIds.Contains(x.Id))
+                .ToList();
+            HashSet<int> orphanedHeaderIds = new HashSet<int>(result
+                .Where(x => x.Header != null)
+                .Select(x => x.Header.Id)
+                .Where(id => !playerMenu.Any(x => !result.Contains(x) && x.Header?.Id == id)));
+            result.AddRange(playerMenu.Where(x => x is HeaderSetting && orphanedHeaderIds.Contains(x.Id) && !result.Contains(x)));
 
             _ = playerMenu.RemoveAll(result.Contains);
+            SettingBase.SendToPlayer(player, playerMenu);
             return result;
         }
         public SettingBase GetOrCreateKeybindSetting(
@@ -133,7 +190,7 @@ namespace NS_site27_api.Modules.SettingManagement
                 return;
             }
 
-            try { _ = Register(player, setting); } catch { }
+            Register(player, setting); 
         }
         public void UnregisterForPlayer(Player player, SettingBase setting)
         {
@@ -142,7 +199,7 @@ namespace NS_site27_api.Modules.SettingManagement
                 return;
             }
 
-            try { _ = Unregister(player, setting); } catch { }
+            Unregister(player, setting);
         }
     }
 }

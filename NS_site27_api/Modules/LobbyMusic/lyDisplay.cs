@@ -37,10 +37,10 @@ namespace NS_site27_api.Modules.Lobby
             LobbySong.BaseElement.name = "LobbySong";
             LobbySong.Flex.Grow = 1f;
             LobbySong.Position.Position = Position.Absolute;
-            LobbySong.Position.Right = Length.Percent(1f);
+            LobbySong.Position.Right = Length.Percent(0.4f);
             LobbySong.Position.Bottom = StyleKeyword.Auto;
             LobbySong.Position.Left = StyleKeyword.Auto;
-            LobbySong.Position.Top = Length.Percent(3f);
+            LobbySong.Position.Top = Length.Percent(0.3f);
 
             // start define of Althrougth_it_not_be_long_here_but_how_cares
             DisplayElement Althrougth_it_not_be_long_here_but_how_cares = LobbySong.AddElement();
@@ -98,7 +98,7 @@ namespace NS_site27_api.Modules.Lobby
                                 ? $"{LobbyMusicManager.FormatTime(LobbyMusicManager.Instance.current)}/{LobbyMusicManager.FormatTime((float)LobbyMusicManager.Instance.TotalTime)}"
                                 : LobbyMusicManager.FormatTime(LobbyMusicManager.Instance.current);
 
-                            res = $"<align=right><size=14><line-height=45%><color=#00FFFF50>[{timeStr}]:{LobbyMusicManager.Instance.CurrentSongName} ({LobbyMusicManager.Instance.GetSourceName()})\n{lrcText}</color></line-height></size></align>";
+                            res = $"<align=right><size=14><color=#00FFFF50>[{timeStr}]:{LobbyMusicManager.Instance.CurrentSongName} ({LobbyMusicManager.Instance.GetSourceName()})\n{lrcText}</color></size></align>";
                         }
                         else
                         {

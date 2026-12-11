@@ -124,7 +124,7 @@ namespace NS_site27_api
                 try
                 {
 
-                    IModule obj = (IModule)Activator.CreateInstance(type);
+                    IModule obj = (IModule)Activator.CreateInstance(type, true);
                     if (!obj.IsEnabled)
                     {
                         continue;

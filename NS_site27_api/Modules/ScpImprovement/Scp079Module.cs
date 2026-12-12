@@ -83,6 +83,10 @@ namespace NS_site27_api.Modules.ScpImprovement
         {
             foreach (var item in ResetUsed.ToList())
             {
+                if(item.Value >= Config.MaxResetChances)
+                {
+                    continue;
+                }
                 ResetUsed[item.Key] = Config.MaxResetChances - 1;
             }
         }
@@ -320,7 +324,10 @@ namespace NS_site27_api.Modules.ScpImprovement
 
             int closed = 0;
             int reset = 0;
-            foreach (Scp079Generator generator in Scp079Recontainer.AllGenerators)
+            List<GeneratorBase> generators = new(Scp079Recontainer.AllGenerators);
+            generators.AddRange(UnityEngine.Object.FindObjectsOfType<EmergencyGenerator>());
+
+            foreach (GeneratorBase generator in generators)
             {
                 if (generator == null || !generator.Activating)
                 {

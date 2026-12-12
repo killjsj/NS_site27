@@ -4,6 +4,7 @@ namespace NS_site27_api.Modules.PlayerManagement
     using DisplayKit;
     using DisplayKit.Elements;
     using DisplayKit.Interfaces;
+    using Footprinting;
     using HarmonyLib;
     using InventorySystem.Items;
     using LabApi.Features.Wrappers;
@@ -29,6 +30,7 @@ namespace NS_site27_api.Modules.PlayerManagement
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Reflection;
     using System.Text;
     using System.Threading.Tasks;
     using UnityEngine;
@@ -42,6 +44,8 @@ namespace NS_site27_api.Modules.PlayerManagement
         private static readonly Dictionary<DisplayCanvas, Dictionary<int, PlayerManagerUI>> TextNodeIds = new();
 
         public override string Id { get; set; } = "PlayerManager";
+
+        public override TimeSpan updateTime => TimeSpan.FromSeconds(0.2f);
 
         public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
@@ -278,6 +282,10 @@ namespace NS_site27_api.Modules.PlayerManagement
             AmmoText
         }
 
+        private static readonly Dictionary<string, PlayerManagerUI> UiNameCache =
+            Enum.GetNames(typeof(PlayerManagerUI))
+                .ToDictionary(n => n, n => (PlayerManagerUI)Enum.Parse(typeof(PlayerManagerUI), n), StringComparer.OrdinalIgnoreCase);
+
         public override async void Update(LabApi.Features.Wrappers.Player player, IDisplayElement canvas)
         {
             try
@@ -285,7 +293,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 foreach (IDisplayElement item in canvas.Children)
                 {
                     string name = item.BaseElement.name;
-                    if (Enum.TryParse<PlayerManagerUI>(name, true, out PlayerManagerUI uiElement))
+                    if (name != null && UiNameCache.TryGetValue(name, out PlayerManagerUI uiElement))
                     {
                         UpdateOneNode(player, item, uiElement);
                     }
@@ -304,6 +312,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             Middle
         }
         private static readonly Dictionary<Player, Dictionary<PlayerManagerUI, string>> _contentCache = new();
+        private static readonly Dictionary<Player, (Scp953RoleDisguise Rf, string Name)> DisguiseNameCache = new();
         public delegate void OnBuildWaitingSpawnUI(UILocate locate, ref StringBuilder AppendString);
         public static event OnBuildWaitingSpawnUI BuildSpawnUIEvent;
         private bool IsNeedRefresh(Player player, PlayerManagerUI ui, string res)
@@ -323,10 +332,12 @@ namespace NS_site27_api.Modules.PlayerManagement
         public static void ClearCacheForPlayer(Player player)
         {
             _ = _contentCache.Remove(player);
+            _ = DisguiseNameCache.Remove(player);
         }
         public override void DestroyNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
             _ = TextNodeIds.Remove(canvas);
+            _ = DisguiseNameCache.Remove(target);
             base.DestroyNodes(target, canvas);
         }
         public async void UpdateOneNode(Player player, IDisplayElement element, PlayerManagerUI re)
@@ -444,7 +455,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                             break;
                     }
 
-                    if (t.Content != res || IsNeedRefresh(player, re, res))
+                    if (IsNeedRefresh(player, re, res))
                     {
                         t.Content = res;
                         SetCached(player, re, res);
@@ -566,45 +577,76 @@ namespace NS_site27_api.Modules.PlayerManagement
                 _ => "???"
             };
         }
+        private static readonly FieldInfo IdentityOverrideField =
+    typeof(Scp953DisguiseController).GetField(
+        "_identityOverride",
+        BindingFlags.Instance | BindingFlags.NonPublic);
+        public static Footprint? GetFootprint(Scp953DisguiseController controller, Scp953DisguiseBase value)
+        {
+            Footprint? footprint = (Footprint?)IdentityOverrideField?.GetValue(controller);
+            if (footprint.HasValue)
+            {
+                return footprint;
+            }
+
+            if (value is not Scp953RoleDisguise disguise || value is Scp953RevealForm)
+            {
+                return null;
+            }
+
+            if (Scp953RoleDisguise.TryGetDisguiseMatch(disguise.TargetRole, out ReferenceHub hub))
+            {
+                return hub.IsAlive()
+                    ? new Footprint(hub)
+                    : hub.roleManager.PreviousRoleFootprint;
+            }
+
+            return new Footprint(controller.Owner);
+        }
         private static string GetTeamRoleString(Player player)
         {
-            string v = "<b>";
+            StringBuilder v = new("<b>");
             if (player != null && !player.IsSCP)
             {
-                v += "<size=19>";
-                v += "<align=right>";
+                _ = v.Append("<size=19>");
+                _ = v.Append("<align=right>");
                 if (player.RoleBase.Team is Team.FoundationForces or Team.Scientists)
                 {
-                    v += $"<color=#00FFFF>{PlayerHUDManager.doc}:博士数量</color>\n<color=#808080>{PlayerHUDManager.gruad}:保安数量</color>\n<color=#0000FF>{PlayerHUDManager.ntf}:九尾数量</color>";
+                    _ = v.Append($"<color=#00FFFF>{PlayerHUDManager.doc}:博士数量</color>\n<color=#808080>{PlayerHUDManager.gruad}:保安数量</color>\n<color=#0000FF>{PlayerHUDManager.ntf}:九尾数量</color>");
                 }
                 else if (player.RoleBase.Team is Team.ChaosInsurgency or Team.ClassD)
                 {
-                    v += $"<color=yellow>{PlayerHUDManager.dd}:dd数量</color>\n<color=#009900>{PlayerHUDManager.chaos}:混沌数量</color>";
+                    _ = v.Append($"<color=yellow>{PlayerHUDManager.dd}:dd数量</color>\n<color=#009900>{PlayerHUDManager.chaos}:混沌数量</color>");
                 }
             }
             else if (player != null && player.IsSCP 
                 //&& !RoundEnd.IsIgnored(player.ReferenceHub)
                 )
             {
-                v += "<size=16><align=right>";
+                _ = v.Append("<size=16><align=right>");
                 int ZombieCount = 0;
                 foreach (Player item in PlayerHUDManager.Scp)
                 {
                     float hp = item.Health;
                     float sh = item.HumeShield;
                     var cn = item.Nickname;
-                    v += $"{(cn.Length > 7 ? $"{cn.Substring(0,7)}..." : cn)} :";
                     if (item.Role == RoleTypeId.Scp0492)
                     {
                         ZombieCount += 1;
+                        continue;
                     }
-                    else if (item.RoleBase is Scp079Role scp079)
+
+                    string displayName = cn.Length > 7 ? $"{cn.Substring(0,7)}..." : cn;
+                    float healthRatio = item.MaxHealth > 0f ? item.Health / item.MaxHealth : 1f;
+                    string nameColor = healthRatio >= 0.66f ? "#07CDC6" : healthRatio >= 0.33f ? "#F5B041" : "#EA5F55";
+                    _ = v.Append($"<color={nameColor}>{displayName}</color>: ");
+                    if (item.RoleBase is Scp079Role scp079)
                     {
 
                         if (scp079.SubroutineModule.TryGetSubroutine(out Scp079AuxManager scp079AuxManager) && scp079.SubroutineModule.TryGetSubroutine(out Scp079TierManager scp079TierManager))
                         {
 
-                            v += $"<color=red>SCP079:<color=green>LV {scp079TierManager.AccessTierLevel} <color=yellow>🔋 {scp079AuxManager.CurrentAux:F0}/{scp079AuxManager.MaxAux}</color>\n";
+                            _ = v.Append($"<color=red>SCP079:<color=green>LV {scp079TierManager.AccessTierLevel} <color=yellow>🔋 {scp079AuxManager.CurrentAux:F0}/{scp079AuxManager.MaxAux}</color>\n");
                         }
                     }
                     else if (item.RoleBase is Scp096Role scp096)
@@ -625,7 +667,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                                 RageStatuts = "<color=red>!!! 无法愤怒 !!!</color>";
                                 break;
                         }
-                        v += $"<color=red>SCP096:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} {RageStatuts}\n";
+                        _ = v.Append($"<color=red>SCP096:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} {RageStatuts}\n");
                     }
                     else if (item.RoleBase is Scp3114Role scp3114)
                     {
@@ -635,14 +677,14 @@ namespace NS_site27_api.Modules.PlayerManagement
                             r = RoleTypeId.Scp3114;
                         }
 
-                        v += $"<color=red>SCP3114:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前角色:{r.RoleToString()}\n";
+                        _ = v.Append($"<color=red>SCP3114:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前角色:{r.RoleToString()}\n");
                     }
                     else if (item.RoleBase is Scp106Role scp106)
                     {
                         var SubroutineModule = scp106.SubroutineModule;
                         if (SubroutineModule.TryGetSubroutine(out Scp106VigorAbilityBase scp106VigorAbilityBase)) {
                             var vm = AccessTools.PropertyGetter(typeof(Scp106VigorAbilityBase), "VigorAmount").Invoke(scp106VigorAbilityBase, null) as float?;
-                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前体力:{(vm ?? 1) * 100:F0}%\n"; 
+                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前体力:{(vm ?? 1) * 100:F0}%\n");
                         }
 
                     }
@@ -650,7 +692,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                     {
                         if (scp173.SubroutineModule.TryGetSubroutine(out Scp173ObserversTracker ob) && scp173.SubroutineModule.TryGetSubroutine(out Scp173BreakneckSpeedsAbility bs))
                         {
-                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(bs.IsActive ? "超速移动中" : "")}{(ob.IsObserved ? " <color=red>!! 被观察 !!" : "")}\n";
+                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(bs.IsActive ? "超速移动中" : "")}{(ob.IsObserved ? " <color=red>! 被观察 !" : "")}\n");
                         }
                     }
                     else if (item.RoleBase is Scp953Role scp953)
@@ -658,22 +700,39 @@ namespace NS_site27_api.Modules.PlayerManagement
 
                         if (scp953.SubroutineModule.TryGetSubroutine(out Scp953EssenceController ec) && scp953.SubroutineModule.TryGetSubroutine(out Scp953DisguiseController dc))
                         {
-                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>精华:{(ec.Essence.NormalizedValue * 100):F0}% ";
+                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>精华:{(ec.Essence.NormalizedValue * 100):F0}% ");
                             if(scp953.CurDisguiseProcess.Target is Scp953RoleDisguise rf && rf.TargetRole != RoleTypeId.Scp953)
                             {
-                                string currentNickname = dc.CurrentNickname ?? string.Empty;
-                                int nicknameStart = Math.Min(6, currentNickname.Length);
-                                int nicknameLength = Math.Min(11, currentNickname.Length - nicknameStart);
-                                string nickname = currentNickname.Length > 12
-                                    ? $"{currentNickname.Substring(nicknameStart, nicknameLength)}..."
-                                    : currentNickname.Substring(nicknameStart);
-                                v += $"<color=#00FFFF>伪装 {rf.TargetRole.RoleToString()}({nickname})... 中</color> ";
+                                bool confirmed = rf.DisguiseMenuOverride != null || IdentityOverrideField?.GetValue(dc) != null;
+                                if (confirmed)
+                                {
+                                    if (!DisguiseNameCache.TryGetValue(item, out (Scp953RoleDisguise Rf, string Name) cached) || !ReferenceEquals(cached.Rf, rf))
+                                    {
+                                        var f = GetFootprint(dc, rf);
+                                        string name =
+                                            rf.DisguiseMenuOverride?.nicknameSync.MyNick
+                                            ?? f?.Hub?.nicknameSync.MyNick
+                                            ?? item.Nickname;
+                                        cached = (rf, name);
+                                        DisguiseNameCache[item] = cached;
+                                    }
+
+                                    string nickname = cached.Name.Length > 7
+                                        ? $"{cached.Name.Substring(0, 7)}..."
+                                        : cached.Name;
+                                    _ = v.Append($"<color=#00FFFF>伪装 {rf.TargetRole.RoleToString()}({nickname}) 中</color> ");
+                                }
+                                else
+                                {
+                                    _ = v.Append($"<color=#00FFFF>伪装 {rf.TargetRole.RoleToString()} 中</color> ");
+                                    _ = DisguiseNameCache.Remove(item);
+                                }
                             }
                             if (scp953.CurDisguiseProcess.InProgress)
                             {
-                                v += $"<color=red>! 伪装中 !</color>";
+                                _ = v.Append($"<color=red>! 变形中 !</color>");
                             }
-                            v += "\n";
+                            _ = v.Append("\n");
                         }
                     }
                     else if (item.RoleBase is Scp049Role scp049)
@@ -682,27 +741,27 @@ namespace NS_site27_api.Modules.PlayerManagement
 
                         if (SubroutineModule.TryGetSubroutine(out Scp049ResurrectAbility scp049ResurrectAbility) && SubroutineModule.TryGetSubroutine(out Scp049CallAbility scp049CallAbility))
                         {
-                            v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(scp049CallAbility.IsMarkerShown ? "散发护盾中" : "")}{(scp049ResurrectAbility.IsInProgress ? " <color=red>!! 复活他人中 !!" : "")}\n";
+                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(scp049CallAbility.IsMarkerShown ? "散发护盾中" : "")}{(scp049ResurrectAbility.IsInProgress ? " <color=red>!! 复活他人中 !!" : "")}\n");
                         }
 
                     }
                     else
                     {
-                        v += $"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0}";
+                        _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0}");
                         if (item.Role == RoleTypeId.Scp939)
                         {
-                            v += $" <color=yellow>目前体力:{player.StaminaRemaining * 100:F0}%";
+                            _ = v.Append($" <color=yellow>目前体力:{player.StaminaRemaining * 100:F0}%");
                         }
-                        v += "\n";
+                        _ = v.Append("\n");
                     }
                 }
                 if (ZombieCount > 0)
                 {
-                    v += $"<color=red>SCP049-2:<color=green>{ZombieCount}个\n";
+                    _ = v.Append($"<color=red>SCP049-2:<color=green>{ZombieCount}个\n");
                 }
             }
-            v += "</color></b></size></align>";
-            return v;
+            _ = v.Append("</color></b></size></align>");
+            return v.ToString();
         }
         private static string ProtectTextUpdater(Player player)
         {

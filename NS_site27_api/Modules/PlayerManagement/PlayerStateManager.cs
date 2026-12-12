@@ -271,7 +271,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         public static HashSet<Player> HasRenamedPlayers = new();
         public static async void HandlePlayerRenamer(Player player)
         {
-            if (player == null)
+            if (player == null || HasRenamedPlayers.Contains(player))
             {
                 return;
             }
@@ -279,7 +279,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             string pstr = await PhaseManager.GetPhaseProgressString(player);
             if (!HasRenamedPlayers.Contains(player))
             {
-                player.ReferenceHub.nicknameSync.DisplayName = $"{pstr}{player.Nickname}";
+                player.ReferenceHub.nicknameSync.DisplayName = $"{pstr}{player.ReferenceHub.nicknameSync.MyNick}";
                 _ = HasRenamedPlayers.Add(player);
             }
         }

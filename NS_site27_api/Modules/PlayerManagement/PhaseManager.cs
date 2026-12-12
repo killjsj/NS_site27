@@ -1,7 +1,9 @@
 using LabApi.Features.Wrappers;
 using NS_site27_api.Modules.MySQL;
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using UnityEngine;
 
 namespace NS_site27_api.Modules.PlayerManagement
 {
@@ -20,6 +22,9 @@ namespace NS_site27_api.Modules.PlayerManagement
             return player == null ? GamePhase.FreshStart : HoursToPhase(await GetHours(player));
         }
 
+        private static readonly Dictionary<string, (double Hours, float Time)> HoursCache = new();
+        private const float HoursCacheDuration = 60f;
+
         public static async Task<double> GetHours(Player player)
         {
             if (player == null)
@@ -27,8 +32,16 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return 0;
             }
 
-            (int _, string _, int _, double? _, int _, string _, DateTime? _, TimeSpan? total_duration, TimeSpan? _) = await SQL?.QueryUserAsync(player.UserId);
-            return (total_duration ?? TimeSpan.Zero).TotalHours;
+            string userId = player.UserId;
+            if (HoursCache.TryGetValue(userId, out (double Hours, float Time) cached) && Time.time - cached.Time < HoursCacheDuration)
+            {
+                return cached.Hours;
+            }
+
+            (int _, string _, int _, double? _, int _, string _, DateTime? _, TimeSpan? total_duration, TimeSpan? _) = await SQL?.QueryUserAsync(userId);
+            double hours = (total_duration ?? TimeSpan.Zero).TotalHours;
+            HoursCache[userId] = (hours, Time.time);
+            return hours;
         }
 
         public static GamePhase HoursToPhase(double hours)

@@ -1,6 +1,7 @@
 using CommandSystem;
 
 using LabApi.Features.Wrappers;
+using Mirror;
 
 using NS_site27_api.Core;
 using NS_site27_api.Modules.MessageModule;
@@ -201,6 +202,48 @@ namespace NS_site27_api.Modules.Commands
             return true;
         }
     }
+
+    [CommandHandler(typeof(RemoteAdminCommandHandler))]
+    public class SpawnAllNetworkPrefabsCommand : ICommand, IUsageProvider
+    {
+        public string Command => "spawnallnetworkprefabs";
+        public string[] Aliases => new[] { "sanp" };
+        public string Description => "Spawn all network prefabs at your position";
+        public string[] Usage => new[] { "spawnallnetworkprefabs" };
+
+        public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
+        {
+            Player player = Player.Get(sender);
+            if (player == null)
+            {
+                response = "This command can only be used by an in-game player.";
+                return false;
+            }
+
+            List<GameObject> prefabs = LabApi.Features.Networking.SpawnablePrefabs.List
+                .Where(prefab => prefab != null && prefab.name != "Player")
+                .ToList();
+            int columns = Mathf.CeilToInt(Mathf.Sqrt(prefabs.Count));
+            List<string> spawnedPrefabNames = new();
+            for (int i = 0; i < prefabs.Count; i++)
+            {
+
+                int column = i % columns;
+                int row = i / columns;
+                Vector3 offset = new Vector3(
+                    (column - (columns - 1) / 2f) * 3f,
+                    0f,
+                    (row - (Mathf.CeilToInt((float)prefabs.Count / columns) - 1) / 2f) * 3f);
+                GameObject instance = UnityEngine.Object.Instantiate(prefabs[i], player.Position + offset, Quaternion.identity);
+                NetworkServer.Spawn(instance);
+                spawnedPrefabNames.Add(prefabs[i].name);
+            }
+
+            response = $"Spawned {spawnedPrefabNames.Count} network prefab(s):\n{string.Join("\n", spawnedPrefabNames)}";
+            return true;
+        }
+    }
+
     [CommandHandler(typeof(ClientCommandHandler))]
     public class KillCommand : ICommand, IUsageProvider
     {

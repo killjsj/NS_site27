@@ -22,11 +22,21 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
 
         public static bool Prefix(NetworkConnection __instance)
         {
-            if (__instance.connectionId == 0)
+            if (__instance.connectionId != 0)
+            {
+                return true;
+            }
+
+            ReferenceHub hub = __instance.identity != null
+                ? __instance.identity.GetComponent<ReferenceHub>()
+                : null;
+
+            if (hub != null && hub.Mode == ClientInstanceMode.DedicatedServer)
             {
                 Logger.Info("Critical: attempted to disconnect the dedicated server pass_player.");
                 return false;
             }
+
             return true;
         }
     }
@@ -36,7 +46,13 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
     {
         public static void Postfix(ref bool __result, NetworkConnectionToClient connection, NetworkReader reader, int channelId)
         {
-            if (connection.connectionId == 0)
+            if (connection.connectionId != 0 || connection.identity == null)
+            {
+                return;
+            }
+
+            ReferenceHub hub = connection.identity.GetComponent<ReferenceHub>();
+            if (hub != null && hub.Mode == ClientInstanceMode.DedicatedServer)
             {
                 __result = true;
             }

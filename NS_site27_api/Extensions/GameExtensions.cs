@@ -47,8 +47,10 @@ namespace NS_site27_api.Extensions
                 {RoleTypeId.Scp096, "Scp096" },
                 {RoleTypeId.Scp3114, "Scp3114" },
                 {RoleTypeId.Scp173, "Scp173" },
+                {RoleTypeId.Scp953, "Scp953" },
                 {RoleTypeId.Scp939, "Scp939" },
                 {RoleTypeId.Scp0492, "小僵尸" },
+                {RoleTypeId.ZombieFlamingo, "僵尸火焰鸟" },
                 {RoleTypeId.Scp079, "Scp079" },
                 {RoleTypeId.Scp106, "Scp106" },
 
@@ -63,11 +65,12 @@ namespace NS_site27_api.Extensions
                 {RoleTypeId.ChaosMarauder, "混沌掠夺" },
                 {RoleTypeId.ChaosRepressor, "混沌机枪" },
                 {RoleTypeId.ChaosConscript, "混沌招募" },
-                {RoleTypeId.ClassD, "ClassD " },
+                {RoleTypeId.ClassD, "D级人员" },
 
                 {RoleTypeId.None, "None" },
                 {RoleTypeId.Overwatch, "Overwatch" },
                 {RoleTypeId.Spectator, "观察者" },
+                {RoleTypeId.DrivableChaosCar, "迈巴赫" },
                 {RoleTypeId.Tutorial, "教程角色" },
             };
         public static string RoleToString(this RoleTypeId role)

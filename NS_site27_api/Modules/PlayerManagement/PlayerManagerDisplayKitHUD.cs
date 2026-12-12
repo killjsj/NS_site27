@@ -413,6 +413,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                             if (!player.IsAlive)
                             {
                                 string str = "<align=right>";
+                                str += BuildFactionTimeTipText();
                                 str += PlayerManagementModule.Get().Config.SpecUI;
                                 str += "</size></align></line-height></color>";
                                 res = str;
@@ -607,6 +608,17 @@ namespace NS_site27_api.Modules.PlayerManagement
 
             return new Footprint(controller.Owner);
         }
+        private static string BuildFactionTimeTipText()
+        {
+            ScpRespawnConfig respawn = ScpRespawnModule.Instance?.Config;
+            if (respawn == null || !respawn.Enable || string.IsNullOrEmpty(respawn.SpecHint))
+            {
+                return "";
+            }
+
+            return $"<color=#FFB86B>{respawn.SpecHint}</color>\n";
+        }
+
         private static void AppendStats(StringBuilder v, Player item)
         {
             float regen = ScpRegenConditions.GetMultiplier(item);

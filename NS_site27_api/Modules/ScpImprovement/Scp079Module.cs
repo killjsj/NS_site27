@@ -1,5 +1,7 @@
 using HarmonyLib;
+using LabApi.Events;
 using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Arguments.WarheadEvents;
 using LabApi.Events.Handlers;
 using LabApi.Features.Wrappers;
 using MapGeneration.Distributors;
@@ -77,6 +79,13 @@ namespace NS_site27_api.Modules.ScpImprovement
         public override string ModuleName => "Scp079";
 
         public static Scp079Module Instance { get; private set; }
+        public void OnDetonated(WarheadDetonatedEventArgs ev)
+        {
+            foreach (var item in ResetUsed.ToList())
+            {
+                ResetUsed[item.Key] = Config.MaxResetChances - 1;
+            }
+        }
 
         private static readonly Dictionary<Player, int> ResetUsed = new();
 
@@ -130,12 +139,14 @@ namespace NS_site27_api.Modules.ScpImprovement
 
             PlayerEvents.ChangingRole += OnChangingRole;
             ServerEvents.RoundStarted += OnRoundStarted;
+            WarheadEvents.Detonated += OnDetonated;
         }
 
         public override void OnDisable()
         {
             PlayerEvents.ChangingRole -= OnChangingRole;
             ServerEvents.RoundStarted -= OnRoundStarted;
+            WarheadEvents.Detonated -= OnDetonated;
             ResetUsed.Clear();
 
             SettingManager manager = SettingManager.Instance;

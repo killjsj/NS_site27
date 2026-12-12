@@ -335,6 +335,7 @@
     <Compile Include="Modules\ScpImprovement\Scp173RegenModule.cs" />
     <Compile Include="Modules\ScpImprovement\Scp079Module.cs" />
     <Compile Include="Modules\ScpImprovement\Scp079Commands.cs" />
+    <Compile Include="Modules\ScpImprovement\ScpRespawnModule.cs" />
     <Compile Include="Modules\MySQL\MySQLModule.cs" />
     <Compile Include="Modules\Chat\ChatModule.cs" />
     <Compile Include="Modules\Voting\VotingModule.cs" />

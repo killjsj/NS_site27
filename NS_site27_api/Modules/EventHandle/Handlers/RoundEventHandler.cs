@@ -16,11 +16,6 @@ namespace NS_site27_api.Modules.EventHandle.Handlers
         }
         public static void OnRoundTryEnding(RoundEndingConditionsCheckEventArgs ev)
         {
-
-
-
-
-
         }
         public static void OnRoundStarted()
         {

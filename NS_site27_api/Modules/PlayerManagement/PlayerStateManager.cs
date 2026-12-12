@@ -7,6 +7,7 @@ using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.Admin;
+using NS_site27_api.Modules.ScpImprovement;
 using PlayerRoles.FirstPersonControl;
 using PlayerRoles.Spectating;
 using System;
@@ -85,7 +86,8 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
-            double interval = 1.0;
+            float interval = 1f;
+
             if (!ScpStandHP.TryGetValue(player, out _))
             {
                 ScpStandHP[player] = (Stopwatch.StartNew(), 0.0, player.Position);
@@ -100,7 +102,12 @@ namespace NS_site27_api.Modules.PlayerManagement
                 {
                     if (elapsed - lastHealTime >= interval)
                     {
-                        player.Heal(player.Role.IsScp() ? CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount : CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount / 2);
+                        float baseAmount = player.Role.IsScp()
+                            ? CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount
+                            : CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount / 2f;
+                        float multiplier = ScpRegenConditions.GetMultiplier(player);
+                        float rate = baseAmount * multiplier / interval;
+                        player.AddRegeneration(rate, interval);
                         ScpStandHP[player] = (stopwatch, elapsed, player.Position);
                     }
                 }

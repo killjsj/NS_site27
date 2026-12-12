@@ -14,6 +14,7 @@ namespace NS_site27_api.Modules.PlayerManagement
     using NS_site27_api.Core.UI.DisplayKit;
     using NS_site27_api.Extensions;
     using NS_site27_api.Modules.ExiledThings;
+    using NS_site27_api.Modules.ScpImprovement;
     using NS_site27_api.Modules.SpawnProtection;
     using PlayerRoles;
     using PlayerRoles.PlayableScps.Scp049;
@@ -399,8 +400,11 @@ namespace NS_site27_api.Modules.PlayerManagement
                             {
                                 string v = "";
                                 v += $"<color=yellow>{(string.IsNullOrEmpty(PlayerHUDManager.CurrentTip) ? "" : $"Tip:{PlayerHUDManager.CurrentTip}\n")}";
-                                v += $"<color=#00FFFF>博士/九尾数量:{PlayerHUDManager.doc + PlayerHUDManager.gruad + PlayerHUDManager.ntf}</color>\n";
-                                v += $"<color=#009900>dd/混沌数量:{PlayerHUDManager.dd + PlayerHUDManager.chaos}</color>\n";
+                                v += $"<color=#00FFFF>博士数量:{PlayerHUDManager.doc}</color>\n";
+                                v += $"<color=#808080>保安数量:{PlayerHUDManager.gruad}</color>\n";
+                                v += $"<color=#0000FF>九尾数量:{PlayerHUDManager.ntf}</color>\n";
+                                v += $"<color=yellow>D级人员数量:{PlayerHUDManager.dd}</color>\n";
+                                v += $"<color=#009900>混沌数量:{PlayerHUDManager.chaos}</color>\n";
                                 v += $"<color=red>scp数量:{PlayerHUDManager.Scp.Count}</color></indent>";
                                 res = v;
                             }
@@ -518,8 +522,8 @@ namespace NS_site27_api.Modules.PlayerManagement
             {
                 Team.FoundationForces => "基金会",
                 Team.ChaosInsurgency => "混沌",
-                Team.Scientists => "基金会",
-                Team.ClassD => "混沌",
+                Team.Scientists => "科学家",
+                Team.ClassD => "D级人员",
                 Team.OtherAlive => "教程",
                 Team.SCPs => "SCP",
                 _ => "死人"
@@ -528,8 +532,8 @@ namespace NS_site27_api.Modules.PlayerManagement
             {
                 Team.FoundationForces => "#0000FF",
                 Team.ChaosInsurgency => "#00AA00",
-                Team.Scientists => "#0000FF",
-                Team.ClassD => "#00AA00",
+                Team.Scientists => "#00FFFF",
+                Team.ClassD => "#FFFF00",
                 Team.SCPs => "#FF0000",
                 _ => "#FFFFFF"
             };
@@ -603,6 +607,42 @@ namespace NS_site27_api.Modules.PlayerManagement
 
             return new Footprint(controller.Owner);
         }
+        private static void AppendStats(StringBuilder v, Player item)
+        {
+            float regen = ScpRegenConditions.GetMultiplier(item);
+            if (Mathf.Abs(regen - 1f) >= 0.05f)
+            {
+                _ = v.Append($" <color=#07CDC6>回血加速{regen:F1}倍</color>");
+            }
+
+            float speed = 1f;
+            MovementBoost boost = item.GetEffect<MovementBoost>();
+            if (boost != null && boost.IsEnabled && boost.Intensity > 0)
+            {
+                speed = (100f + boost.Intensity) / 100f;
+            }
+            if (Mathf.Abs(speed - 1f) >= 0.05f)
+            {
+                _ = v.Append($" <color=#F5B041>移速{speed:F1}倍</color>");
+            }
+
+            if (item.Role == RoleTypeId.Scp939)
+            {
+                float damage = Scp939Module.GetDamageMultiplier();
+                if (Mathf.Abs(damage - 1f) >= 0.05f)
+                {
+                    _ = v.Append($" <color=#FF7A45>伤害{damage:F1}倍</color>");
+                }
+            }
+
+            if (item.Role == RoleTypeId.Scp079)
+            {
+                _ = v.Append($" <color=#7DF9FF>回电{Scp079Module.GetRegenMultiplier():F1}倍</color>");
+                int left = Scp079Module.GetResetChancesLeft(item);
+                _ = v.Append($" <color=#FFB86B>重置剩下{left}次</color>");
+            }
+        }
+
         private static string GetTeamRoleString(Player player)
         {
             StringBuilder v = new("<b>");
@@ -610,13 +650,21 @@ namespace NS_site27_api.Modules.PlayerManagement
             {
                 _ = v.Append("<size=19>");
                 _ = v.Append("<align=right>");
-                if (player.RoleBase.Team is Team.FoundationForces or Team.Scientists)
+                if (player.RoleBase.Team == Team.FoundationForces)
                 {
-                    _ = v.Append($"<color=#00FFFF>{PlayerHUDManager.doc}:博士数量</color>\n<color=#808080>{PlayerHUDManager.gruad}:保安数量</color>\n<color=#0000FF>{PlayerHUDManager.ntf}:九尾数量</color>");
+                    _ = v.Append($"<color=#808080>{PlayerHUDManager.gruad}:保安数量</color>\n<color=#0000FF>{PlayerHUDManager.ntf}:九尾数量</color>");
                 }
-                else if (player.RoleBase.Team is Team.ChaosInsurgency or Team.ClassD)
+                else if (player.RoleBase.Team == Team.Scientists)
                 {
-                    _ = v.Append($"<color=yellow>{PlayerHUDManager.dd}:dd数量</color>\n<color=#009900>{PlayerHUDManager.chaos}:混沌数量</color>");
+                    _ = v.Append($"<color=#00FFFF>{PlayerHUDManager.doc}:博士数量</color>");
+                }
+                else if (player.RoleBase.Team == Team.ChaosInsurgency)
+                {
+                    _ = v.Append($"<color=#009900>{PlayerHUDManager.chaos}:混沌数量</color>");
+                }
+                else if (player.RoleBase.Team == Team.ClassD)
+                {
+                    _ = v.Append($"<color=yellow>{PlayerHUDManager.dd}:D级人员数量</color>");
                 }
             }
             else if (player != null && player.IsSCP 
@@ -646,7 +694,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                         if (scp079.SubroutineModule.TryGetSubroutine(out Scp079AuxManager scp079AuxManager) && scp079.SubroutineModule.TryGetSubroutine(out Scp079TierManager scp079TierManager))
                         {
 
-                            _ = v.Append($"<color=red>SCP079:<color=green>LV {scp079TierManager.AccessTierLevel} <color=yellow>🔋 {scp079AuxManager.CurrentAux:F0}/{scp079AuxManager.MaxAux}</color>\n");
+                            _ = v.Append($"<color=red>SCP079:<color=green>LV {scp079TierManager.AccessTierLevel} <color=yellow>🔋 {scp079AuxManager.CurrentAux:F0}/{scp079AuxManager.MaxAux}</color>");
                         }
                     }
                     else if (item.RoleBase is Scp096Role scp096)
@@ -667,7 +715,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                                 RageStatuts = "<color=red>!!! 无法愤怒 !!!</color>";
                                 break;
                         }
-                        _ = v.Append($"<color=red>SCP096:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} {RageStatuts}\n");
+                        _ = v.Append($"<color=red>SCP096:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} {RageStatuts}");
                     }
                     else if (item.RoleBase is Scp3114Role scp3114)
                     {
@@ -677,14 +725,14 @@ namespace NS_site27_api.Modules.PlayerManagement
                             r = RoleTypeId.Scp3114;
                         }
 
-                        _ = v.Append($"<color=red>SCP3114:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前角色:{r.RoleToString()}\n");
+                        _ = v.Append($"<color=red>SCP3114:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前角色:{r.RoleToString()}");
                     }
                     else if (item.RoleBase is Scp106Role scp106)
                     {
                         var SubroutineModule = scp106.SubroutineModule;
                         if (SubroutineModule.TryGetSubroutine(out Scp106VigorAbilityBase scp106VigorAbilityBase)) {
                             var vm = AccessTools.PropertyGetter(typeof(Scp106VigorAbilityBase), "VigorAmount").Invoke(scp106VigorAbilityBase, null) as float?;
-                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前体力:{(vm ?? 1) * 100:F0}%\n");
+                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>目前体力:{(vm ?? 1) * 100:F0}%");
                         }
 
                     }
@@ -692,7 +740,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                     {
                         if (scp173.SubroutineModule.TryGetSubroutine(out Scp173ObserversTracker ob) && scp173.SubroutineModule.TryGetSubroutine(out Scp173BreakneckSpeedsAbility bs))
                         {
-                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(bs.IsActive ? "超速移动中" : "")}{(ob.IsObserved ? " <color=red>! 被观察 !" : "")}\n");
+                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(bs.IsActive ? "超速移动中" : "")}{(ob.IsObserved ? " <color=red>! 被观察 !" : "")}");
                         }
                     }
                     else if (item.RoleBase is Scp953Role scp953)
@@ -732,7 +780,6 @@ namespace NS_site27_api.Modules.PlayerManagement
                             {
                                 _ = v.Append($"<color=red>! 变形中 !</color>");
                             }
-                            _ = v.Append("\n");
                         }
                     }
                     else if (item.RoleBase is Scp049Role scp049)
@@ -741,7 +788,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
                         if (SubroutineModule.TryGetSubroutine(out Scp049ResurrectAbility scp049ResurrectAbility) && SubroutineModule.TryGetSubroutine(out Scp049CallAbility scp049CallAbility))
                         {
-                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(scp049CallAbility.IsMarkerShown ? "散发护盾中" : "")}{(scp049ResurrectAbility.IsInProgress ? " <color=red>!! 复活他人中 !!" : "")}\n");
+                            _ = v.Append($"<color=red>SCP{GetScpNumber(item.Role)}:<color=green>♥ {hp:F0} <color=purple>🔰 {sh:F0} <color=yellow>{(scp049CallAbility.IsMarkerShown ? "散发护盾中" : "")}{(scp049ResurrectAbility.IsInProgress ? " <color=red>!! 复活他人中 !!" : "")}");
                         }
 
                     }
@@ -752,8 +799,9 @@ namespace NS_site27_api.Modules.PlayerManagement
                         {
                             _ = v.Append($" <color=yellow>目前体力:{player.StaminaRemaining * 100:F0}%");
                         }
-                        _ = v.Append("\n");
                     }
+                    AppendStats(v, item);
+                    _ = v.Append("\n");
                 }
                 if (ZombieCount > 0)
                 {

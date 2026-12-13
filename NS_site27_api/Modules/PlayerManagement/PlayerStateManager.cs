@@ -105,7 +105,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                         float baseAmount = player.Role.IsScp()
                             ? CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount
                             : CorePlugin.GetModule<PlayerManagementModule>().Config.ScpStandHealAmount / 2f;
-                        float multiplier = ScpRegenConditions.GetMultiplier(player);
+                        float multiplier = HealModifiers.GetMultiplier(player);
                         float rate = baseAmount * multiplier / interval;
                         player.AddRegeneration(rate, interval);
                         ScpStandHP[player] = (stopwatch, elapsed, player.Position);

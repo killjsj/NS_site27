@@ -1,4 +1,5 @@
 using MySql.Data.MySqlClient;
+using NAudio.CoreAudioApi;
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
@@ -33,7 +34,58 @@ namespace NS_site27_api.Modules.MySQL
                 Logger.Error($"Database Connection failed: {ex}");
             }
         }
+        public async Task<List<(string name, string card, string Text, string holder, string color, string permColor, byte? rankLevel, string CardName, bool ApplytoAll, bool enabled)>> QueryCard(string userid)
+        {
+            var cards = new List<(string name, string card, string Text, string holder, string color, string permColor, byte? rankLevel, string CardName, bool ApplytoAll, bool enabled)>();
+            if (!Connected || string.IsNullOrEmpty(userid))
+            {
+                return cards;
+            }
 
+            const string query = @"SELECT name, card, Text, holder, color, rankLevel, permColor, applytoAll, Cardname
+                                   FROM card
+                                   WHERE userID = @userid
+                                   ORDER BY id DESC";
+
+            try
+            {
+                using MySqlConnection conn = new(_connectionString);
+                using MySqlCommand cmd = new(query, conn);
+                _ = cmd.Parameters.AddWithValue("@userid", userid);
+                await conn.OpenAsync();
+
+                using DbDataReader reader = await cmd.ExecuteReaderAsync();
+                int nameOrdinal = reader.GetOrdinal("name");
+                int cardOrdinal = reader.GetOrdinal("card");
+                int textOrdinal = reader.GetOrdinal("Text");
+                int holderOrdinal = reader.GetOrdinal("holder");
+                int colorOrdinal = reader.GetOrdinal("color");
+                int rankOrdinal = reader.GetOrdinal("rankLevel");
+                int permColorOrdinal = reader.GetOrdinal("permColor");
+                int applyToAllOrdinal = reader.GetOrdinal("applytoAll");
+                int cardNameOrdinal = reader.GetOrdinal("Cardname");
+
+                while (await reader.ReadAsync())
+                {
+                    string name = reader.IsDBNull(nameOrdinal) ? string.Empty : reader.GetString(nameOrdinal);
+                    string card = reader.IsDBNull(cardOrdinal) ? string.Empty : reader.GetString(cardOrdinal);
+                    string text = reader.IsDBNull(textOrdinal) ? null : reader.GetString(textOrdinal);
+                    string holder = reader.IsDBNull(holderOrdinal) ? null : reader.GetString(holderOrdinal);
+                    string color = reader.IsDBNull(colorOrdinal) ? "white" : reader.GetString(colorOrdinal);
+                    byte? rankLevel = reader.IsDBNull(rankOrdinal) ? null : Convert.ToByte(reader.GetValue(rankOrdinal));
+                    string permColor = reader.IsDBNull(permColorOrdinal) ? "white" : reader.GetString(permColorOrdinal);
+                    bool applyToAll = !reader.IsDBNull(applyToAllOrdinal) && Convert.ToBoolean(reader.GetValue(applyToAllOrdinal));
+                    string cardName = reader.IsDBNull(cardNameOrdinal) ? string.Empty : reader.GetString(cardNameOrdinal);
+                    cards.Add((name, card, text, holder, color, permColor, rankLevel, cardName, applyToAll, true));
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"QueryCard error for {userid}: {ex}");
+            }
+
+            return cards;
+        }
         public async Task<(int uid, string name, int experience, double? expMultiplier, int point, string ip,
             DateTime? last_time, TimeSpan? total_duration, TimeSpan? today_duration)> QueryUserAsync(string userid)
         {

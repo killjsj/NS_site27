@@ -621,7 +621,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         private static void AppendStats(StringBuilder v, Player item)
         {
-            float regen = ScpRegenConditions.GetMultiplier(item);
+            float regen = HealModifiers.GetMultiplier(item);
             if (Mathf.Abs(regen - 1f) >= 0.05f)
             {
                 _ = v.Append($" <color=#07CDC6>回血加速{regen:F1}倍</color>");

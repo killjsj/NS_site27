@@ -50,15 +50,4 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
             }
         }
     }
-
-    [HarmonyPatch(typeof(EmergencyDoorRelease))]
-    public class EmergencyDoorReleasePatch
-    {
-        [HarmonyPatch("ServerInteract")]
-        [HarmonyPrefix]
-        public static bool Prefix()
-        {
-            return false;
-        }
-    }
 }

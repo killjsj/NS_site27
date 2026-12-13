@@ -325,7 +325,6 @@
     <Compile Include="Modules\ScpImprovement\Scp049ControlModule.cs" />
     <Compile Include="Core\Draw.cs" />
     <Compile Include="Modules\ScpImprovement\HealModifiers.cs" />
-    <Compile Include="Modules\ScpImprovement\ScpRegenConditions.cs" />
     <Compile Include="Modules\ScpImprovement\ScpImprovementModule.cs" />
     <Compile Include="Modules\ScpImprovement\Scp096Module.cs" />
     <Compile Include="Modules\ScpImprovement\Scp106Module.cs" />

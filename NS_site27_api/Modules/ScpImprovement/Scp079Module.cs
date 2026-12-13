@@ -32,7 +32,7 @@ namespace NS_site27_api.Modules.ScpImprovement
         public float MaxMultiplier { get; set; } = 2.5f;
 
         [YamlMember(Description = "启动人数限制（0 = 不限制）")]
-        public int MinPlayers { get; set; } = 8;
+        public int MinPlayers { get; set; } = 7;
 
         [YamlMember(Description = "开局强化")]
         public bool EnableStartBuff { get; set; } = true;
@@ -73,7 +73,15 @@ namespace NS_site27_api.Modules.ScpImprovement
         [YamlMember(Description = "低充能发电机回退到的充能比例（0.5 = 50%）")]
         public float ResetRevertToPercent { get; set; } = 0.5f;
     }
-
+    [HarmonyPatch(typeof(MapGeneration.Distributors.EmergencyGenerator), "set_Activating")]
+    public static class EmergencyGeneratorActivatingPatch
+    {
+        [HarmonyPostfix]
+        public static void Postfix(ref bool ____forcedCountdown)
+        {
+            ____forcedCountdown = false;
+        }
+    }
     public class Scp079Module : ModuleBase<Scp079Config>
     {
         public override string ModuleName => "Scp079";
@@ -324,9 +332,7 @@ namespace NS_site27_api.Modules.ScpImprovement
 
             int closed = 0;
             int reset = 0;
-            List<GeneratorBase> generators = new(Scp079Recontainer.AllGenerators);
-            generators.AddRange(UnityEngine.Object.FindObjectsOfType<EmergencyGenerator>());
-
+            List<GeneratorBase> generators = Generator.Dictionary.Select(g => g.Key).ToList();
             foreach (GeneratorBase generator in generators)
             {
                 if (generator == null || !generator.Activating)

@@ -1,10 +1,12 @@
 
+using HarmonyLib;
 using Interactables.Interobjects.DoorUtils;
 using InventorySystem;
 using InventorySystem.Items;
 using InventorySystem.Items.Keycards;
+using InventorySystem.Items.Pickups;
+using Scp914;
 using LabApi.Events.Arguments.PlayerEvents;
-using LabApi.Events.Arguments.Scp914Events;
 using LabApi.Events.Handlers;
 using LabApi.Features.Wrappers;
 using MEC;
@@ -18,7 +20,6 @@ namespace NS_site27_api.Modules._Keycard
 {
     public class KeycardConfig : ModuleConfigBase
     {
-        public bool EnableCustomKeycards { get; set; } = true;
     }
 
     public class KeycardModule : ModuleBase<KeycardConfig>
@@ -32,37 +33,74 @@ namespace NS_site27_api.Modules._Keycard
 
         internal Dictionary<ushort, ItemType> _cachedCardTypes = new();
 
+        internal bool TryConsumeCachedCardType(ushort serial, out ItemType originalType)
+        {
+            if (_cachedCardTypes.TryGetValue(serial, out originalType))
+            {
+                _cachedCardTypes.Remove(serial);
+                return true;
+            }
+
+            return false;
+        }
+
         public override void OnEnable()
         {
+            UpdateEventSubscriptions();
+        }
 
-
-            PlayerEvents.Joined += OnVerified;
-            PlayerEvents.ChangedItem += OnChangedItem;
-            Scp914Events.ProcessingPickup += OnUpgradingPickup;
-            Scp914Events.ProcessingInventoryItem += OnUpgradingInventoryItem;
+        public override void OnReloadConfig()
+        {
+            UpdateEventSubscriptions();
         }
 
         public override void OnDisable()
         {
-            PlayerEvents.Joined -= OnVerified;
-            PlayerEvents.ChangedItem -= OnChangedItem;
-            Scp914Events.ProcessingPickup -= OnUpgradingPickup;
-            Scp914Events.ProcessingInventoryItem -= OnUpgradingInventoryItem;
+            UnregisterEventHandlers();
             _cachedCards.Clear();
             _cachedCardTypes.Clear();
         }
-        private void OnVerified(PlayerJoinedEventArgs ev)
+
+        private void UpdateEventSubscriptions()
         {
-                        Player player = ev.Player;
-            if (player == null)
+                PlayerEvents.Joined += OnVerified;
+                PlayerEvents.ChangedItem += OnChangedItem;
+                return;
+        }
+
+        private void UnregisterEventHandlers()
+        {
+            PlayerEvents.Joined -= OnVerified;
+            PlayerEvents.ChangedItem -= OnChangedItem;
+        }
+        private async void OnVerified(PlayerJoinedEventArgs ev)
+        {
+            Player player = ev.Player;
+            if (player == null || _cachedCards.ContainsKey(player.UserId))
             {
                 return;
             }
 
-            if (SQL != null && !_cachedCards.ContainsKey(player.UserId))
+            MySQLConnect sql = SQL;
+            if (sql == null)
             {
-                List<(bool, string, string, string, string, string, string, int?, bool)> cards = QueryPlayerCards(player.UserId);
+                return;
+            }
+
+            try
+            {
+                List<(string name, string card, string Text, string holder, string color, string permColor, byte? rankLevel, string CardName, bool ApplytoAll, bool enabled)> queriedCards = await sql.QueryCard(player.UserId);
+                List<(bool enable, string card, string text, string holder, string color, string permColor, string displayName, int? rank, bool applyToAll)> cards = new(queriedCards.Count);
+                foreach (var queriedCard in queriedCards)
+                {
+                    cards.Add((queriedCard.enabled, queriedCard.card, queriedCard.Text, queriedCard.holder, queriedCard.color, queriedCard.permColor, queriedCard.CardName, queriedCard.rankLevel, queriedCard.ApplytoAll));
+                }
+
                 _cachedCards[player.UserId] = cards;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Failed to load keycards for {player.UserId}: {ex}");
             }
         }
 
@@ -134,16 +172,14 @@ namespace NS_site27_api.Modules._Keycard
 
         private void ApplyCustomKeycard(KeycardItem keycard, Player player, (bool enable, string card, string text, string holder, string color, string permColor, string displayName, int? rank, bool applyToAll) card, string targetCard)
         {
-            if (!Enum.TryParse<ItemType>(targetCard, out ItemType targetType))
+            if (!Enum.TryParse<ItemType>(targetCard, out ItemType targetType) ||
+                !targetType.TryGetTemplate(out ItemBase template) ||
+                template is not InventorySystem.Items.Keycards.KeycardItem keycardTemplate ||
+                !keycardTemplate.Customizable)
             {
                 return;
             }
 
-            if (!targetType.TryGetTemplate(out ItemBase template) || (template is InventorySystem.Items.Keycards.KeycardItem keycardItem && !keycardItem.Customizable))
-            {
-                return;
-            }
-            keycardItem = template as InventorySystem.Items.Keycards.KeycardItem;
             _ = ColorUtility.TryParseHtmlString(card.color, out Color color);
             if (color == default)
             {
@@ -154,7 +190,7 @@ namespace NS_site27_api.Modules._Keycard
             string holderName = card.holder?.Replace(" ", "_") ?? "Unknown_Holder";
             string permColor = string.IsNullOrEmpty(card.permColor) ? "cyan" : card.permColor;
 
-            foreach (DetailBase detail in keycardItem.Details)
+            foreach (DetailBase detail in keycardTemplate.Details)
             {
                 if (detail is ICustomizableDetail cd)
                 {
@@ -192,37 +228,70 @@ namespace NS_site27_api.Modules._Keycard
 
             _ = Timing.CallDelayed(0.1f, () =>
             {
-                var origType = keycard.Type;
+                ItemType originalType = keycard.Type;
                 player.RemoveItem(keycard);
-                player.AddItem(targetType);
-                Item current = player.CurrentItem;
-                if (current != null)
+                Item addedItem = player.AddItem(targetType);
+                if (addedItem != null)
                 {
-                    _cachedCardTypes[current.Serial] = origType;
+                    _cachedCardTypes[addedItem.Serial] = originalType;
                 }
-
             });
         }
 
-        private void OnUpgradingPickup(Scp914ProcessingPickupEventArgs ev)
+    }
+
+    [HarmonyPatch(typeof(Scp914Upgrader), "ProcessPlayer")]
+    internal static class KeycardScp914InventoryPatch
+    {
+        [HarmonyPrefix]
+        private static void Prefix(ReferenceHub ply, bool upgradeInventory, bool heldOnly)
         {
-            if (_cachedCardTypes.ContainsKey(ev.Pickup.Serial))
+            if (!upgradeInventory || ply == null)
             {
-                ev.IsAllowed = false;
+                return;
+            }
+
+            KeycardModule module = CorePlugin.GetModule<KeycardModule>();
+            if (module == null)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<ushort, ItemBase> entry in ply.inventory.UserInventory.Items)
+            {
+                if (heldOnly && entry.Key != ply.inventory.CurItem.SerialNumber)
+                {
+                    continue;
+                }
+
+                if (module.TryConsumeCachedCardType(entry.Key, out ItemType originalType))
+                {
+                    entry.Value.ItemTypeId = originalType;
+                }
             }
         }
+    }
 
-        private void OnUpgradingInventoryItem(Scp914ProcessingInventoryItemEventArgs ev)
+    [HarmonyPatch(typeof(Scp914Upgrader), "ProcessPickup")]
+    internal static class KeycardScp914PickupPatch
+    {
+        [HarmonyPrefix]
+        private static void Prefix(ItemPickupBase pickup, bool upgradeDropped)
         {
-            if (ev.Item != null && _cachedCardTypes.ContainsKey(ev.Item.Serial))
+            if (!upgradeDropped || pickup == null)
             {
-                ev.IsAllowed = false;
+                return;
             }
-        }
 
-        private List<(bool, string, string, string, string, string, string, int?, bool)> QueryPlayerCards(string userId)
-        {
-            return new List<(bool, string, string, string, string, string, string, int?, bool)>();
+            KeycardModule module = CorePlugin.GetModule<KeycardModule>();
+            if (module == null || !module.TryConsumeCachedCardType(pickup.Info.Serial, out ItemType originalType))
+            {
+                return;
+            }
+
+            PickupSyncInfo info = pickup.Info;
+            info.ItemId = originalType;
+            pickup.NetworkInfo = info;
         }
     }
 }

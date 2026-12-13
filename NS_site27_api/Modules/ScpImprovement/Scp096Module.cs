@@ -149,8 +149,8 @@ namespace NS_site27_api.Modules.ScpImprovement
             }
 
             float ratio = Mathf.InverseLerp(config.LowHealthThreshold, config.NormalHealth, player.Health);
-            float target = Mathf.Lerp(config.MaxSpeed, 4.2f, ratio);
-            return target / 4.2f;
+            float target = Mathf.Lerp(config.MaxSpeed, 3.6f, ratio);
+            return target / 3.6f;
         }
 
         private IEnumerator<float> Loop()

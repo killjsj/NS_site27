@@ -3,6 +3,7 @@ namespace NS_site27_api.Modules.PlayerManagement
     using CustomPlayerEffects;
     using DisplayKit;
     using DisplayKit.Elements;
+    using DisplayKit.Enums;
     using DisplayKit.Interfaces;
     using Footprinting;
     using HarmonyLib;
@@ -51,7 +52,6 @@ namespace NS_site27_api.Modules.PlayerManagement
         public override void InitNodes(LabApi.Features.Wrappers.Player target, DisplayCanvas canvas)
         {
             Logger.Info($"Loading for {target}");
-            // start define of VisualElement
             DisplayElement VisualElement = canvas.AddElement();
             VisualElement.Base = new VisualElement();
             VisualElement.BaseElement.name = "VisualElement";
@@ -188,6 +188,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             DisplayText LevelText = levelDisplay.AddText("");
             LevelText.Base = new Label();
             LevelText.BaseElement.name = "LevelText";
+            LevelText.Text.Font = FontType.RobotoRegular;
 
             // start define of alive
             DisplayElement alive = VisualElement.AddElement();
@@ -204,11 +205,9 @@ namespace NS_site27_api.Modules.PlayerManagement
             TeamShowDisplay.Position.Position = Position.Absolute;
             TeamShowDisplay.Size.Height = Length.Percent(29f);
             TeamShowDisplay.Size.Width = Length.Percent(22f);
-            TeamShowDisplay.Position.Right = Length.Percent(12f);
-            TeamShowDisplay.Text.Font = DisplayKit.Enums.FontType.RobotoLight;
-
-            TeamShowDisplay.Position.Top = Length.Percent(64f);
-            TeamShowDisplay.Text.FontSize = 19;
+            TeamShowDisplay.Position.Right = Length.Percent(19f);
+            TeamShowDisplay.Position.Top = Length.Percent(60f);
+            TeamShowDisplay.Text.FontSize = 26f;
             TeamShowDisplay.Text.Align = TextAnchor.UpperRight;
             TeamShowDisplay.Text.OutlineColor = Color.white;
             TeamShowDisplay.Text.Color = new Color(0.02745098f, 0.8039216f, 0.7764706f, 1f);
@@ -217,6 +216,8 @@ namespace NS_site27_api.Modules.PlayerManagement
             DisplayText TeamText = TeamShowDisplay.AddText("");
             TeamText.Base = new Label();
             TeamText.BaseElement.name = "TeamText";
+            TeamText.Text.Font = FontType.RobotoLight;
+            TeamText.Text.FontSize = 19f;
 
             // start define of SpawnProtect
             DisplayElement SpawnProtect = alive.AddElement();
@@ -255,8 +256,6 @@ namespace NS_site27_api.Modules.PlayerManagement
             AmmoText.BaseElement.name = "AmmoText";
             AmmoText.Position.Position = Position.Absolute;
             AmmoText.Text.Color = new Color(1f, 0.8588235f, 0f, 1f);
-
-
         }
         public enum PlayerManagerUI
         {
@@ -557,7 +556,8 @@ namespace NS_site27_api.Modules.PlayerManagement
             }
 
             TimeSpan dur = PlayerDataManager.GetAllTime(player);
-
+            var sb = new StringBuilder();
+            AppendStats(sb, player);
             return $"" +
                    $"<color=#FFD700>总得分:{stats.Points}</color> " +
                    $"<color=#00FF00>击杀:{stats.Kills}</color> " +
@@ -565,7 +565,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                    (player.RoleBase.Team.GetFaction() == Faction.FoundationEnemy | player.RoleBase.Team.GetFaction() == Faction.FoundationStaff ? $"<color=yellow>增援:{PlayerHUDManager.GetWaveCount(player)}</color> " : "") +
                    (isSpec ? "" : $"<color=#FF00FF>总时长:{dur.TotalDays:F0}天{dur.Hours:D2}时{dur.Minutes:D2}分</color> ") +
                    $"<color=#87CEEB>观众:{specCount}</color>" +
-                   $"";
+                   $"{sb.ToString()}";
         }
         private static string GetScpNumber(RoleTypeId role)
         {
@@ -649,7 +649,10 @@ namespace NS_site27_api.Modules.PlayerManagement
 
             if (item.Role == RoleTypeId.Scp079)
             {
-                _ = v.Append($" <color=#7DF9FF>回电{Scp079Module.GetRegenMultiplier():F1}倍</color>");
+                var rg = Scp079Module.GetRegenMultiplier();
+                if (rg >= 1.1f) {
+                    _ = v.Append($" <color=#7DF9FF>回电{rg:F1}倍</color>"); 
+                }
                 int left = Scp079Module.GetResetChancesLeft(item);
                 _ = v.Append($" <color=#FFB86B>重置剩下{left}次</color>");
             }
@@ -664,19 +667,19 @@ namespace NS_site27_api.Modules.PlayerManagement
                 _ = v.Append("<align=right>");
                 if (player.RoleBase.Team == Team.FoundationForces)
                 {
-                    _ = v.Append($"<color=#808080>{PlayerHUDManager.gruad}:保安数量</color>\n<color=#0000FF>{PlayerHUDManager.ntf}:九尾数量</color>");
+                    _ = v.Append($"<color=#808080>保安数量:{PlayerHUDManager.gruad}</color>\n<color=#0000FF>九尾数量:{PlayerHUDManager.ntf}</color>");
                 }
                 else if (player.RoleBase.Team == Team.Scientists)
                 {
-                    _ = v.Append($"<color=#00FFFF>{PlayerHUDManager.doc}:博士数量</color>");
+                    _ = v.Append($"<color=#00FFFF>博士数量:{PlayerHUDManager.doc}</color>");
                 }
                 else if (player.RoleBase.Team == Team.ChaosInsurgency)
                 {
-                    _ = v.Append($"<color=#009900>{PlayerHUDManager.chaos}:混沌数量</color>");
+                    _ = v.Append($"<color=#009900>混沌数量:{PlayerHUDManager.chaos}</color>");
                 }
                 else if (player.RoleBase.Team == Team.ClassD)
                 {
-                    _ = v.Append($"<color=yellow>{PlayerHUDManager.dd}:D级人员数量</color>");
+                    _ = v.Append($"<color=yellow>D级人员数量:{PlayerHUDManager.dd}</color>");
                 }
             }
             else if (player != null && player.IsSCP 
@@ -697,6 +700,10 @@ namespace NS_site27_api.Modules.PlayerManagement
                     }
 
                     string displayName = cn.Length > 7 ? $"{cn.Substring(0,7)}..." : cn;
+                    if (item == player)
+                    {
+                        displayName = "-> " + displayName;
+                    }
                     float healthRatio = item.MaxHealth > 0f ? item.Health / item.MaxHealth : 1f;
                     string nameColor = healthRatio >= 0.66f ? "#07CDC6" : healthRatio >= 0.33f ? "#F5B041" : "#EA5F55";
                     _ = v.Append($"<color={nameColor}>{displayName}</color>: ");

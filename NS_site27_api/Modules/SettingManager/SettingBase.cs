@@ -428,6 +428,7 @@ namespace NS_site27_api.Modules.SettingManagement
         /// <param name="settingBase">A new updated setting.</param>
         internal static void OnSettingUpdated(ReferenceHub hub, ServerSpecificSettingBase settingBase)
         {
+            return;
             if (!Player.TryGet(hub.gameObject, out Player player) || hub.IsHost)
             {
                 return;

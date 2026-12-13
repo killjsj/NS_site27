@@ -32,7 +32,7 @@ namespace NS_site27_api.Modules.ScpImprovement
         public float MaxMultiplier { get; set; } = 2.5f;
 
         [YamlMember(Description = "启动人数限制（0 = 不限制）")]
-        public int MinPlayers { get; set; } = 0;
+        public int MinPlayers { get; set; } = 8;
 
         [YamlMember(Description = "开局强化")]
         public bool EnableStartBuff { get; set; } = true;

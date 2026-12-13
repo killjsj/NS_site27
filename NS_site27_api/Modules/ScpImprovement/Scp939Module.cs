@@ -5,6 +5,7 @@ using LabApi.Features.Wrappers;
 using NS_site27_api.Core;
 using PlayerRoles;
 using PlayerRoles.PlayableScps.Scp939;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using YamlDotNet.Serialization;
@@ -16,8 +17,13 @@ namespace NS_site27_api.Modules.ScpImprovement
         [YamlMember(Description = "池内人数越多普攻伤害越高")]
         public bool EnablePoolDamage { get; set; } = true;
 
-        [YamlMember(Description = "每名池内玩家相加的伤害倍率（final = playercount * DamageAddPerPoolMember + 1）")]
-        public float DamageAddPerPoolMember { get; set; } = 0.15f;
+        [YamlMember(Description = "伤害加成阶梯：键为玩家序号范围[起始,结束)，值为每名玩家的伤害加成")]
+        public Dictionary<(int, int), float> DamageAddPerPoolMemberByCount { get; set; } = new Dictionary<(int, int), float>
+        {
+            [(0, 3)] = 0.2f,
+            [(3, 6)] = 0.14f,
+            [(6, 9)] = 0.09f,
+        };
 
         [YamlMember(Description = "最大伤害倍率")]
         public float MaxBonus { get; set; } = 2.8f;
@@ -122,7 +128,20 @@ namespace NS_site27_api.Modules.ScpImprovement
                 return 1f;
             }
 
-            return Mathf.Min(config.MaxBonus, config.DamageAddPerPoolMember * count + 1);
+            float totalBonus = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                foreach (KeyValuePair<(int, int), float> tier in config.DamageAddPerPoolMemberByCount.OrderBy(x => x.Key.Item1))
+                {
+                    if (i >= tier.Key.Item1 && i < tier.Key.Item2)
+                    {
+                        totalBonus += Mathf.Max(0f, tier.Value);
+                        break;
+                    }
+                }
+            }
+
+            return Mathf.Min(config.MaxBonus, totalBonus + 1f);
         }
     }
 

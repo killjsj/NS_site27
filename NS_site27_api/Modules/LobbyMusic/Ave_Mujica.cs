@@ -56,6 +56,7 @@ namespace NS_site27_api.Modules.LobbyMusic
 
     public class LobbyMusicConfig : ModuleConfigBase
     {
+        public string NeteaseApiBaseUrl { get; set; } = "https://netease-api.mocn.top";
     }
 
     [CommandHandler(typeof(ClientCommandHandler))]
@@ -74,6 +75,61 @@ namespace NS_site27_api.Modules.LobbyMusic
 
             LobbyMusicManager.Instance.WaitForProcess.Enqueue(new SongReq(arguments.At(0), Player.Get(sender)));
             response = "点歌请求已提交!";
+            return true;
+        }
+    }
+
+    [CommandHandler(typeof(ClientCommandHandler))]
+    public class OrderSongWYYSearchCommand : ICommand
+    {
+        public string Command => "osWYYSearch";
+        public string[] Aliases => Array.Empty<string>();
+        public string Description => "搜索网易云歌曲，用法: osWYYSearch <关键词>";
+
+        public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
+        {
+            if (arguments.Count < 1) { response = "请输入歌曲名称或关键词!"; return false; }
+            if (LobbyMusicManager.Instance == null) { response = "点歌系统未初始化"; return false; }
+            if (LobbyMusicManager.Instance.AdminOverride && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "管理员已禁止点歌!"; return false; }
+            if (Round.IsRoundInProgress && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "回合已开始，禁止点歌!"; return false; }
+
+            Player player = Player.Get(sender);
+            if (player == null) { response = "无法识别玩家"; return false; }
+
+            string keywords = string.Join(" ", arguments);
+            _ = LobbyMusicManager.Instance.SearchSongsAsync(player, keywords);
+            response = "网易云歌曲搜索中...";
+            return true;
+        }
+    }
+
+    [CommandHandler(typeof(ClientCommandHandler))]
+    public class OrderSongWYYChoiceCommand : ICommand
+    {
+        public string Command => "osWYYChoice";
+        public string[] Aliases => Array.Empty<string>();
+        public string Description => "选择网易云搜索结果，用法: osWYYChoice <序号>";
+
+        public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
+        {
+            if (arguments.Count < 1 || !int.TryParse(arguments.At(0), out int index) || index < 0)
+            {
+                response = "请输入有效的歌曲序号!";
+                return false;
+            }
+            if (LobbyMusicManager.Instance == null) { response = "点歌系统未初始化"; return false; }
+            if (LobbyMusicManager.Instance.AdminOverride && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "管理员已禁止点歌!"; return false; }
+            if (Round.IsRoundInProgress && !LobbyMusicManager.Instance.AdminOverrideEnable) { response = "回合已开始，禁止点歌!"; return false; }
+
+            Player player = Player.Get(sender);
+            if (player == null) { response = "无法识别玩家"; return false; }
+            if (!LobbyMusicManager.Instance.TryChooseSearchResult(player, index, out SearchSong song, out response))
+            {
+                return false;
+            }
+
+            LobbyMusicManager.Instance.WaitForProcess.Enqueue(new SongReq(song.id.ToString(), player));
+            response = $"已选择: {song.name}(id:{song.id})，点歌请求已提交!";
             return true;
         }
     }
@@ -143,6 +199,7 @@ namespace NS_site27_api.Modules.LobbyMusic
         public bool AdminOverride { get; set; }
         public bool AdminOverrideEnable { get; set; }
         public readonly ConcurrentQueue<SongReq> WaitForProcess = new();
+        private readonly ConcurrentDictionary<string, List<SearchSong>> _searchResults = new();
 
         public SongReq _processing;
         public CoroutineHandle _processor;
@@ -159,7 +216,12 @@ namespace NS_site27_api.Modules.LobbyMusic
         public double TotalTime { get; set; }
 
         public readonly List<string> _tempFiles = new();
-        public readonly NeteaseAPI _api = new();
+        public readonly NeteaseAPI _api;
+
+        public LobbyMusicManager(string neteaseApiBaseUrl)
+        {
+            _api = new NeteaseAPI(neteaseApiBaseUrl);
+        }
 
         public struct LrcLine
         {
@@ -183,6 +245,7 @@ namespace NS_site27_api.Modules.LobbyMusic
                 _ = Timing.KillCoroutines(_processor);
             }
 
+            _searchResults.Clear();
             Instance = null;
             ServerEvents.WaitingForPlayers -= OnWaitingForPlayers;
             ServerEvents.RoundStarted -= OnRoundStarted;
@@ -202,11 +265,13 @@ namespace NS_site27_api.Modules.LobbyMusic
 
         public void OnRoundStarted()
         {
+            _searchResults.Clear();
             DestroySpeaker();
         }
 
         public void OnRestartingRound()
         {
+            _searchResults.Clear();
             _readyToNext = true;
             _cts?.Cancel();
             _cts = new CancellationTokenSource();
@@ -301,6 +366,71 @@ namespace NS_site27_api.Modules.LobbyMusic
 
         public bool SongPlayable => !(Round.IsRoundEnded || Round.IsRoundStarted) || AdminOverrideEnable;
 
+        public async Task SearchSongsAsync(Player player, string keywords)
+        {
+            _searchResults.TryRemove(player.UserId, out _);
+            try
+            {
+                List<SearchSong> songs = await _api.SearchMusic(keywords);
+                if (songs.Count == 0)
+                {
+                    player.SendConsoleMessage($"没有找到与“{keywords}”匹配的歌曲。", "yellow");
+                    player.AddHint("SearchResult", 5f, $"搜索失败", "Failed!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Medium);
+
+                    return;
+                }
+
+                _searchResults[player.UserId] = songs;
+                var message = new System.Text.StringBuilder($"网易云搜索结果（共 {songs.Count} 首，序号从 0 开始）：");
+                _ = message.AppendLine();
+                for (int i = 0; i < songs.Count; i++)
+                {
+                    SearchSong song = songs[i];
+                    string artists = song.artists == null || song.artists.Count == 0
+                        ? "未知歌手"
+                        : string.Join("/", song.artists.ConvertAll(artist => artist.name));
+                    string album = song.album?.name ?? "未知专辑";
+                    _ = message.AppendLine($"{i}. {song.name} - {artists} [{album}] (ID: {song.id})");
+                }
+
+                _ = message.Append("使用 .osWYYChoice <序号> 选择歌曲");
+                player.SendConsoleMessage(message.ToString(), "yellow");
+                player.AddHint("SearchResult", 5f, $"搜索完成!打开控制台看结果!","Done!",Color.green,PriorityLevel.Medium);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error($"网易云歌曲搜索失败（关键词: {keywords}）: {ex}");
+                player.SendConsoleMessage("网易云歌曲搜索失败，请稍后重试。", "red");
+                    player.AddHint("SearchResult", 5f, $"搜索失败", "Failed!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Medium);
+            }
+        }
+
+        public bool TryChooseSearchResult(Player player, int index, out SearchSong song, out string response)
+        {
+            song = null;
+            if (!_searchResults.TryGetValue(player.UserId, out List<SearchSong> songs))
+            {
+                response = "没有可选择的搜索结果，请先使用 .osWYYSearch 搜索歌曲。";
+                return false;
+            }
+
+            if (index >= songs.Count)
+            {
+                response = $"序号超出范围，请选择 0 到 {songs.Count - 1}。";
+                return false;
+            }
+
+            if (!_searchResults.TryRemove(player.UserId, out _))
+            {
+                response = "搜索结果已失效，请重新搜索。";
+                return false;
+            }
+
+            song = songs[index];
+            response = null;
+            return true;
+        }
+
         public IEnumerator<float> ProcessQueue()
         {
             Logger.Info("start!");
@@ -357,7 +487,7 @@ namespace NS_site27_api.Modules.LobbyMusic
                             continue;
                         }
 
-                        if (urlResult.result.data.Count > 0)
+                        if (urlResult.result?.data?.Count > 0 && detailResult.result?.songs?.Count > 0)
                         {
                             downloadUrl = urlResult.result.data[0].url;
                             songName = detailResult.result.songs[0].name;
@@ -367,6 +497,14 @@ namespace NS_site27_api.Modules.LobbyMusic
                             {
                                 lrcContent = lyricResult.lrc.lyric;
                             }
+                        }
+                        else
+                        {
+                            Logger.Error($"网易云 API 未返回歌曲链接或详情: {songId}");
+                            _processing.player?.SendConsoleMessage("歌曲链接或详情获取失败", "red");
+                            _processing.player?.AddHint("SongPlayFailed", 3f, $"歌曲 {songId} 链接或详情获取失败!", NoticeCircleColor: Color.red, Priority: PriorityLevel.Low);
+                            _readyToNext = true;
+                            return;
                         }
                     }
                     else
@@ -637,7 +775,7 @@ namespace NS_site27_api.Modules.LobbyMusic
 
         public override void OnEnable()
         {
-            _manager = new LobbyMusicManager();
+            _manager = new LobbyMusicManager(Config.NeteaseApiBaseUrl);
             _manager.Init();
         }
 

@@ -21,10 +21,10 @@ namespace NeteaseMusicAPI
         public static readonly string USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Safari/537.36 Chrome/91.0.4472.164 NeteaseMusicDesktop/2.10.2.200154";
         public static readonly string REFERER = "https://music.163.com/";
 
-        public static readonly string SONG_URL_V1 = "https://interface3.music.163.com/eapi/song/enhance/pass_player/url/v1";
-        public static readonly string SONG_DETAIL_V3 = "https://interface3.music.163.com/api/v3/song/detail";
-        public static readonly string LYRIC_API = "https://interface3.music.163.com/api/song/lyric";
-        public static readonly string SEARCH_API = "https://music.163.com/api/cloudsearch/pc";
+        public const string SONG_URL_V1 = "/song/url/v1";
+        public const string SONG_DETAIL_V3 = "/song/detail";
+        public const string LYRIC_API = "/lyric";
+        public const string SEARCH_API = "/search";
         public static readonly string PLAYLIST_DETAIL_API = "https://music.163.com/api/v6/playlist/detail";
         public static readonly string ALBUM_DETAIL_API = "https://music.163.com/api/v1/album/";
         public static readonly string QR_UNIKEY_API = "https://interface3.music.163.com/eapi/login/qrcode/unikey";
@@ -210,8 +210,8 @@ namespace NeteaseMusicAPI
     {
         public long id { get; set; }
         public string name { get; set; }
-        public List<Artist> ar { get; set; }
-        public Album al { get; set; }
+        public List<Artist> artists { get; set; }
+        public Album album { get; set; }
     }
     public class Result<T>
     {
@@ -229,64 +229,49 @@ namespace NeteaseMusicAPI
     public class NeteaseAPI
     {
         private readonly HttpClient httpClient;
+        private readonly string baseUrl;
 
-        public NeteaseAPI()
+        public NeteaseAPI(string baseUrl)
         {
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri parsedBaseUrl) ||
+                (parsedBaseUrl.Scheme != Uri.UriSchemeHttp && parsedBaseUrl.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new ArgumentException("网易云 API 地址必须是有效的 HTTP 或 HTTPS 根地址", nameof(baseUrl));
+            }
+
+            this.baseUrl = parsedBaseUrl.AbsoluteUri.TrimEnd('/');
             httpClient = new HttpClient();
             httpClient.DefaultRequestHeaders.Add("User-Agent", APIConstants.USER_AGENT);
             httpClient.DefaultRequestHeaders.Add("Referer", APIConstants.REFERER);
+        }
+
+        private string BuildUrl(string path)
+        {
+            return $"{baseUrl}{path}";
+        }
+
+        private async Task<T> GetAsync<T>(string url)
+        {
+            using HttpResponseMessage response = await httpClient.GetAsync(url);
+            _ = response.EnsureSuccessStatusCode();
+            string responseText = await response.Content.ReadAsStringAsync();
+            return JsonConvert.DeserializeObject<T>(responseText) ?? throw new APIException("网易云 API 返回了空响应");
         }
 
         public async Task<Result<SongUrlResponse>> GetSongUrl(long songId, QualityLevel quality, Dictionary<string, string> cookies)
         {
             try
             {
-                Dictionary<string, string> config = new(APIConstants.DEFAULT_CONFIG)
-                {
-                    ["requestId"] = new Random().Next(20000000, 30000000).ToString()
-                };
-
-                Dictionary<string, object> payload = new()
-                {
-                    {"ids", new long[] { songId }},
-                    {"level", quality.ToString().ToLower()},
-                    {"encodeType", "flac"},
-                    {"header", JsonConvert.SerializeObject(config)}
-                };
-
-                if (quality == QualityLevel.SKY)
-                {
-                    payload["immerseType"] = "c51";
-                }
-
-                string paramsStr = CryptoUtils.EncryptParams(APIConstants.SONG_URL_V1, payload);
-
-                FormUrlEncodedContent formContent = new(new[]
-                {
-                    new KeyValuePair<string, string>("params", paramsStr)
-                });
-
-                Dictionary<string, string> requestCookies = new(APIConstants.DEFAULT_COOKIES);
-                foreach (KeyValuePair<string, string> cookie in cookies)
-                {
-                    requestCookies[cookie.Key] = cookie.Value;
-                }
-
-                string cookieHeader = string.Join("; ", requestCookies.Select(c => $"{c.Key}={c.Value}"));
-                _ = httpClient.DefaultRequestHeaders.Remove("Cookie");
-                httpClient.DefaultRequestHeaders.Add("Cookie", cookieHeader);
-
-                HttpResponseMessage response = await httpClient.PostAsync(APIConstants.SONG_URL_V1, formContent);
-                string responseText = await response.Content.ReadAsStringAsync();
-
-                SongUrlResponse result = JsonConvert.DeserializeObject<SongUrlResponse>(responseText);
-                return result.code != 200 ? throw new APIException($"获取歌曲URL失败: {result.code}") : new Result<SongUrlResponse>(result);
+                string level = Uri.EscapeDataString(quality.ToString().ToLowerInvariant());
+                SongUrlResponse result = await GetAsync<SongUrlResponse>(BuildUrl($"{APIConstants.SONG_URL_V1}?id={songId}&level={level}&encodeType=flac"));
+                return result.code != 200
+                    ? new Result<SongUrlResponse>(new APIException($"获取歌曲URL失败: {result.code}"))
+                    : new Result<SongUrlResponse>(result);
             }
             catch (Exception e)
             {
                 Console.WriteLine(e);
                 return new Result<SongUrlResponse>(e);
-
             }
         }
 
@@ -294,18 +279,10 @@ namespace NeteaseMusicAPI
         {
             try
             {
-                Dictionary<string, string> data = new()
-                {
-                    {"c", JsonConvert.SerializeObject(new[] { new { id = songId, v = 0 } })}
-                };
-
-                FormUrlEncodedContent formContent = new(data.Select(d => new KeyValuePair<string, string>(d.Key, d.Value)));
-
-                HttpResponseMessage response = await httpClient.PostAsync(APIConstants.SONG_DETAIL_V3, formContent);
-                string responseText = await response.Content.ReadAsStringAsync();
-
-                SongDetailResponse result = JsonConvert.DeserializeObject<SongDetailResponse>(responseText);
-                return result.code != 200 ? throw new APIException($"获取歌曲详情失败: 未知错误") : new Result<SongDetailResponse>(result);
+                SongDetailResponse result = await GetAsync<SongDetailResponse>(BuildUrl($"{APIConstants.SONG_DETAIL_V3}?ids={songId}"));
+                return result.code != 200
+                    ? throw new APIException($"获取歌曲详情失败: {result.code}")
+                    : new Result<SongDetailResponse>(result);
             }
             catch (Exception e)
             {
@@ -317,36 +294,10 @@ namespace NeteaseMusicAPI
         {
             try
             {
-                Dictionary<string, string> data = new()
-                {
-                    {"id", songId.ToString()},
-                    {"cp", "false"},
-                    {"tv", "0"},
-                    {"lv", "0"},
-                    {"rv", "0"},
-                    {"kv", "0"},
-                    {"yv", "0"},
-                    {"ytv", "0"},
-                    {"yrv", "0"}
-                };
-
-                FormUrlEncodedContent formContent = new(data.Select(d => new KeyValuePair<string, string>(d.Key, d.Value)));
-
-                Dictionary<string, string> requestCookies = new(APIConstants.DEFAULT_COOKIES);
-                foreach (KeyValuePair<string, string> cookie in cookies)
-                {
-                    requestCookies[cookie.Key] = cookie.Value;
-                }
-
-                string cookieHeader = string.Join("; ", requestCookies.Select(c => $"{c.Key}={c.Value}"));
-                _ = httpClient.DefaultRequestHeaders.Remove("Cookie");
-                httpClient.DefaultRequestHeaders.Add("Cookie", cookieHeader);
-
-                HttpResponseMessage response = await httpClient.PostAsync(APIConstants.LYRIC_API, formContent);
-                string responseText = await response.Content.ReadAsStringAsync();
-
-                LyricResponse result = JsonConvert.DeserializeObject<LyricResponse>(responseText);
-                return result.code != 200 ? throw new APIException($"获取歌词失败: 未知错误") : result;
+                LyricResponse result = await GetAsync<LyricResponse>(BuildUrl($"{APIConstants.LYRIC_API}?id={songId}"));
+                return result.code != 200
+                    ? throw new APIException($"获取歌词失败: {result.code}")
+                    : result;
             }
             catch (Exception e)
             {
@@ -354,56 +305,13 @@ namespace NeteaseMusicAPI
             }
         }
 
-        public async Task<List<Dictionary<string, object>>> SearchMusic(string keywords, Dictionary<string, string> cookies, int limit = 10)
+        public async Task<List<SearchSong>> SearchMusic(string keywords, int limit = 10)
         {
             try
             {
-                Dictionary<string, string> data = new()
-                {
-                    {"s", keywords},
-                    {"type", "1"},
-                    {"limit", limit.ToString()}
-                };
-
-                FormUrlEncodedContent formContent = new(data.Select(d => new KeyValuePair<string, string>(d.Key, d.Value)));
-
-                Dictionary<string, string> requestCookies = new(APIConstants.DEFAULT_COOKIES);
-                foreach (KeyValuePair<string, string> cookie in cookies)
-                {
-                    requestCookies[cookie.Key] = cookie.Value;
-                }
-
-                string cookieHeader = string.Join("; ", requestCookies.Select(c => $"{c.Key}={c.Value}"));
-                _ = httpClient.DefaultRequestHeaders.Remove("Cookie");
-                httpClient.DefaultRequestHeaders.Add("Cookie", cookieHeader);
-
-                HttpResponseMessage response = await httpClient.PostAsync(APIConstants.SEARCH_API, formContent);
-                string responseText = await response.Content.ReadAsStringAsync();
-                Console.WriteLine(responseText);
-                SearchResult result = JsonConvert.DeserializeObject<SearchResult>(responseText);
-                if (result.code != 200)
-                {
-                    throw new APIException($"搜索失败: 未知错误");
-                }
-
-                List<Dictionary<string, object>> songs = new();
-                if (result.result?.songs != null)
-                {
-                    foreach (SearchSong item in result.result.songs)
-                    {
-                        Dictionary<string, object> songInfo = new()
-                        {
-                            {"id", item.id},
-                            {"name", item.name},
-                            {"artists", string.Join("/", item.ar.Select(a => a.name))},
-                            {"album", item.al.name},
-                            {"picUrl", item.al.picUrl}
-                        };
-                        songs.Add(songInfo);
-                    }
-                }
-
-                return songs;
+                string query = Uri.EscapeDataString(keywords);
+                SearchResult result = await GetAsync<SearchResult>(BuildUrl($"{APIConstants.SEARCH_API}?keywords={query}&limit={limit}"));
+                return result.result?.songs ?? new List<SearchSong>();
             }
             catch (Exception e)
             {

@@ -327,39 +327,58 @@ namespace NS_site27_api.Modules.ScpImprovement
                 message = "次数已用完";
                 return false;
             }
+            float cost = aux.MaxAux * Mathf.Clamp01(config.ResetAuxCostPercent);
 
-            aux.CurrentAux *= 1f - Mathf.Clamp01(config.ResetAuxCostPercent);
+            if (aux.CurrentAux < cost)
+            {
+                message = "电量不足";
+                return false;
+            }
+
+
+            Generator[] generators = Generator.List
+                .Where(g => g.Base != null &&
+                            g.Activating &&
+                            !g.Engaged)
+                .ToArray();
 
             int closed = 0;
             int reset = 0;
-            List<GeneratorBase> generators = Generator.Dictionary.Select(g => g.Key).ToList();
-            foreach (GeneratorBase generator in generators)
+
+            foreach (Generator generator in generators)
             {
-                if (generator == null || !generator.Activating)
-                {
-                    continue;
-                }
+                float total = generator.TotalActivationTime;
+                short remaining = generator.RemainingTime;
 
                 generator.Activating = false;
                 closed++;
 
-                if (generator.TotalActivationTime <= 0f)
-                {
+                if (total <= 0f)
                     continue;
-                }
 
-                if (generator.TimeLeft / generator.TotalActivationTime <= config.ResetMaxChargePercent)
-                {
-                    generator.RemainingTime = (short)Mathf.RoundToInt(
-                        generator.TotalActivationTime * Mathf.Clamp01(config.ResetRevertToPercent));
-                    reset++;
-                }
+                float ratio = remaining / total;
+
+                if (ratio > Mathf.Clamp01(config.ResetMaxChargePercent))
+                    continue;
+
+                short target = (short)Mathf.Clamp(
+                    Mathf.CeilToInt(
+                        total * Mathf.Clamp01(config.ResetRevertToPercent)),
+                    0f,
+                    Mathf.Min(total, short.MaxValue));
+
+                if (target <= remaining)
+                    continue;
+
+                generator.RemainingTime = target;
+                reset++;
             }
-            if(closed == 0)
+            if (closed == 0)
             {
                 message = $"无电板可关闭";
                 return false;
             }
+            aux.CurrentAux -= cost;
             ResetUsed[player] = used + 1;
             message = $"已关闭 {closed} 个电板 减缓 {reset} 个电板（剩余 {config.MaxResetChances - used - 1} 次）";
             return true;

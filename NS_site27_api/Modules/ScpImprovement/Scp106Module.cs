@@ -111,7 +111,7 @@ namespace NS_site27_api.Modules.ScpImprovement
             {
                 foreach (var player in Player.ReadyList)
                 {
-                    if (player == null || !player.IsAlive || player.Role != RoleTypeId.Scp106 || player.IsDummy)
+                    if (player == null || !player.IsAlive || player.Role != RoleTypeId.Scp106)
                     {
                         continue;
                     }

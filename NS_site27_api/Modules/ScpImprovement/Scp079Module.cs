@@ -64,6 +64,12 @@ namespace NS_site27_api.Modules.ScpImprovement
         [YamlMember(Description = "每局最多重置次数")]
         public int MaxResetChances { get; set; } = 3;
 
+        [YamlMember(Description = "重置电板冷却时间（秒）")]
+        public float ResetCooldownSeconds { get; set; } = 70f;
+
+        [YamlMember(Description = "随机找人冷却时间（秒）")]
+        public float RandomFindCooldownSeconds { get; set; } = 20f;
+
         [YamlMember(Description = "每次重置消耗的电量比例")]
         public float ResetAuxCostPercent { get; set; } = 0.5f;
 
@@ -100,6 +106,8 @@ namespace NS_site27_api.Modules.ScpImprovement
         }
 
         private static readonly Dictionary<Player, int> ResetUsed = new();
+        private static readonly Dictionary<Player, float> ResetCooldowns = new();
+        private static readonly Dictionary<Player, float> RandomFindCooldowns = new();
 
         private KeybindSetting _resetSetting;
         private KeybindSetting _randomFindSetting;
@@ -160,6 +168,8 @@ namespace NS_site27_api.Modules.ScpImprovement
             ServerEvents.RoundStarted -= OnRoundStarted;
             WarheadEvents.Detonated -= OnDetonated;
             ResetUsed.Clear();
+            ResetCooldowns.Clear();
+            RandomFindCooldowns.Clear();
 
             SettingManager manager = SettingManager.Instance;
             if (manager != null)
@@ -180,6 +190,8 @@ namespace NS_site27_api.Modules.ScpImprovement
         private void OnRoundStarted()
         {
             ResetUsed.Clear();
+            ResetCooldowns.Clear();
+            RandomFindCooldowns.Clear();
         }
 
         private void OnChangingRole(PlayerChangingRoleEventArgs ev)
@@ -189,6 +201,8 @@ namespace NS_site27_api.Modules.ScpImprovement
                 return;
             }
 
+            ResetCooldowns.Remove(ev.Player);
+            RandomFindCooldowns.Remove(ev.Player);
             SetKeys(ev.Player, ev.NewRole == RoleTypeId.Scp079);
             ResetUsed[ev.Player] = 0;
 
@@ -315,6 +329,12 @@ namespace NS_site27_api.Modules.ScpImprovement
                 return false;
             }
 
+            if (IsOnCooldown(ResetCooldowns, player, config.ResetCooldownSeconds, out float cooldownRemaining))
+            {
+                message = $"冷却中，还需 {cooldownRemaining:F1} 秒";
+                return false;
+            }
+
             if (!role.SubroutineModule.TryGetSubroutine(out Scp079AuxManager aux))
             {
                 message = "无法获取电量";
@@ -380,15 +400,29 @@ namespace NS_site27_api.Modules.ScpImprovement
             }
             aux.CurrentAux -= cost;
             ResetUsed[player] = used + 1;
+            StartCooldown(ResetCooldowns, player, config.ResetCooldownSeconds);
             message = $"已关闭 {closed} 个电板 减缓 {reset} 个电板（剩余 {config.MaxResetChances - used - 1} 次）";
             return true;
         }
 
         public static bool TryRandomFind(Player player, out string message)
         {
+            Scp079Config config = Instance?.Config;
+            if (config == null)
+            {
+                message = "模块未启用";
+                return false;
+            }
+
             if (player == null || player.Role != RoleTypeId.Scp079 || !player.IsAlive || player.RoleBase is not Scp079Role role)
             {
                 message = "仅079可用";
+                return false;
+            }
+
+            if (IsOnCooldown(RandomFindCooldowns, player, config.RandomFindCooldownSeconds, out float cooldownRemaining))
+            {
+                message = $"冷却中，还需 {cooldownRemaining:F1} 秒";
                 return false;
             }
 
@@ -430,8 +464,42 @@ namespace NS_site27_api.Modules.ScpImprovement
             }
 
             role.CurrentCameraSync.SetCurrentCamera(camera);
+            StartCooldown(RandomFindCooldowns, player, config.RandomFindCooldownSeconds);
             message = "已传送到目标附近";
             return true;
+        }
+
+        private static bool IsOnCooldown(Dictionary<Player, float> cooldowns, Player player, float cooldownSeconds, out float remaining)
+        {
+            remaining = 0f;
+            if (cooldownSeconds <= 0f)
+            {
+                cooldowns.Remove(player);
+                return false;
+            }
+
+            if (!cooldowns.TryGetValue(player, out float cooldownUntil))
+            {
+                return false;
+            }
+
+            remaining = cooldownUntil - Time.time;
+            if (remaining > 0f)
+            {
+                return true;
+            }
+
+            cooldowns.Remove(player);
+            remaining = 0f;
+            return false;
+        }
+
+        private static void StartCooldown(Dictionary<Player, float> cooldowns, Player player, float cooldownSeconds)
+        {
+            if (cooldownSeconds > 0f)
+            {
+                cooldowns[player] = Time.time + cooldownSeconds;
+            }
         }
 
         public static float GetRegenMultiplier()

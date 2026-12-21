@@ -58,25 +58,4 @@ namespace NS_site27_api.Modules.HarmonyPatches.Patches
             }
         }
     }
-
-    [HarmonyPatch(typeof(ReferenceHub))]
-    public static class ReferenceHubPatch
-    {
-        [HarmonyPatch("GetPlayerCount", new Type[] { typeof(ClientInstanceMode), typeof(ClientInstanceMode), typeof(ClientInstanceMode) })]
-        [HarmonyPrefix]
-        [HarmonyPriority(Priority.First)]
-        public static bool Prefix(ClientInstanceMode allowedState, ClientInstanceMode allowedState2, ClientInstanceMode allowedState3, ref int __result)
-        {
-            int num = 0;
-            foreach (ReferenceHub hub in ReferenceHub.AllHubs)
-            {
-                if (allowedState == hub.Mode || allowedState2 == hub.Mode || allowedState3 == hub.Mode)
-                {
-                    num++;
-                }
-            }
-            __result = num;
-            return false;
-        }
-    }
 }

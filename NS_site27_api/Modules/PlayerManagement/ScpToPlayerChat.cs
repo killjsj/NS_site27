@@ -1,5 +1,6 @@
 using AudioManagerAPI.Features.Enums;
 using AudioManagerAPI.Speakers.State;
+using CommandSystem;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Features.Extensions;
 using LabApi.Features.Wrappers;
@@ -10,6 +11,7 @@ using NS_site27_api.Modules.SettingManagement;
 using PlayerRoles;
 using PlayerRoles.FirstPersonControl;
 using PlayerRoles.PlayableScps.Scp079;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -24,6 +26,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         public override string ModuleName => "ScpToPlayerChat";
         private static CoroutineHandle _scp079IntercomCleanup;
         private static readonly Dictionary<ReferenceHub, float> Scp079LastVoiceTime = new();
+        private static readonly Dictionary<Player, float> TalkToHumanCooldowns = new();
 
         public override void OnDisable()
         {
@@ -36,6 +39,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             }
             Scp079LastVoiceTime.Clear();
             Scp079AllowIntercom.Clear();
+            TalkToHumanCooldowns.Clear();
             Instance = null;
         }
 
@@ -46,11 +50,7 @@ namespace NS_site27_api.Modules.PlayerManagement
             {
                 if (p != null && p.IsSCP && sb != null && sb.Id == Config.SettingId && sb is KeybindSetting keybind && keybind.IsPressed)
                 {
-                    _ = !TalkTohumanScp.Contains(p) ? TalkTohumanScp.Add(p) : TalkTohumanScp.Remove(p);
-                    string str = TalkTohumanScp.Contains(p) ? "<color=green>已开启 SCP对人类语音</size></color>" : "<color=red>已关闭 SCP对人类语音</size></color>";
-                    p.RemoveHint("scphumantalk");
-                    p.AddHint("scphumantalk", 3, x => new MsgUpdateResult() { Content = str, Title = "scpTalkToHuman" });
-
+                    _ = ToggleTalkToHuman(p, out _);
                 }
             });
             _scp079IntercomCleanup = Timing.RunCoroutine(CleanupScp079Intercom());
@@ -64,6 +64,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                 return;
             }
 
+            TalkToHumanCooldowns.Remove(ev.Player);
             if (ev.OldRole.RoleTypeId == RoleTypeId.Scp079 && ev.NewRole != RoleTypeId.Scp079)
             {
                 Scp079AllowIntercom.Remove(ev.Player.ReferenceHub);
@@ -98,6 +99,48 @@ namespace NS_site27_api.Modules.PlayerManagement
         public static HashSet<ReferenceHub> Scp079AllowIntercom = new();
         public static Dictionary<Player, LabApi.Features.Wrappers.SpeakerToy> ScpToSpeaker = new();
         public static SettingBase VoiceSetting { get; private set; }
+
+        internal static bool ToggleTalkToHuman(Player player, out string response)
+        {
+            if (Instance == null)
+            {
+                response = "SCP 对人类语音功能未启用。";
+                return false;
+            }
+
+            if (player == null || !player.IsSCP)
+            {
+                response = "只有 SCP 可以使用此命令。";
+                return false;
+            }
+
+            if (player.Role == RoleTypeId.Scp079)
+            {
+                response = "SCP-079 使用独立的语音机制。";
+                return false;
+            }
+
+            if (TalkToHumanCooldowns.TryGetValue(player, out float cooldownUntil) && cooldownUntil > Time.time)
+            {
+                response = $"冷却中，还需 {cooldownUntil - Time.time:F1} 秒";
+                return false;
+            }
+
+            bool enabled = TalkTohumanScp.Add(player);
+            TalkToHumanCooldowns[player] = Time.time + 0.5f;
+            if (!enabled)
+            {
+                _ = TalkTohumanScp.Remove(player);
+            }
+
+            string hint = enabled
+                ? "<color=green>已开启 SCP对人类语音</size></color>"
+                : "<color=red>已关闭 SCP对人类语音</size></color>";
+            player.RemoveHint("scphumantalk");
+            player.AddHint("scphumantalk", 3, x => new MsgUpdateResult() { Content = hint, Title = "scpTalkToHuman" });
+            response = enabled ? "已开启 SCP 对人类语音。" : "已关闭 SCP 对人类语音。";
+            return true;
+        }
 
         private static IEnumerator<float> CleanupScp079Intercom()
         {
@@ -185,6 +228,21 @@ namespace NS_site27_api.Modules.PlayerManagement
                     }
                 }
             }
+        }
+    }
+
+    [CommandHandler(typeof(ClientCommandHandler))]
+    public class ScpTalkToHumanCommand : ICommand
+    {
+        public string Command => "scptalk";
+
+        public string[] Aliases => new[] { "scptohuman" };
+
+        public string Description => "切换 SCP 语音是否可被人类听见";
+
+        public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
+        {
+            return ScpToPlayerChat.ToggleTalkToHuman(Player.Get(sender), out response);
         }
     }
 

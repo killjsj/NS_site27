@@ -1,3 +1,4 @@
+using CommandSystem;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using LabApi.Features.Wrappers;
@@ -5,6 +6,7 @@ using MEC;
 using NS_site27_api.Core;
 using NS_site27_api.Modules.SettingManagement;
 using PlayerRoles;
+using PlayerStatsSystem;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -40,6 +42,8 @@ namespace NS_site27_api.Modules.ScpImprovement
 
         public static Scp049ControlModule Instance { get; private set; }
         public static readonly Dictionary<Player, List<BetterZombie>> Bots = new();
+        private static readonly Dictionary<Player, float> SpawnCooldowns = new();
+        private static readonly Dictionary<Player, float> CommandCooldowns = new();
 
         private KeybindSetting _spawnSetting;
         private KeybindSetting _commandSetting;
@@ -71,6 +75,7 @@ namespace NS_site27_api.Modules.ScpImprovement
 
             PlayerEvents.ChangingRole += OnChangingRole;
             PlayerEvents.Left += OnLeft;
+            PlayerStats.OnAnyPlayerDamaged += OnPlayerDamaged;
             ServerEvents.RoundEnded += OnRoundEnded;
         }
 
@@ -78,6 +83,7 @@ namespace NS_site27_api.Modules.ScpImprovement
         {
             PlayerEvents.ChangingRole -= OnChangingRole;
             PlayerEvents.Left -= OnLeft;
+            PlayerStats.OnAnyPlayerDamaged -= OnPlayerDamaged;
             ServerEvents.RoundEnded -= OnRoundEnded;
 
             foreach (List<BetterZombie> list in Bots.Values)
@@ -89,6 +95,8 @@ namespace NS_site27_api.Modules.ScpImprovement
             }
 
             Bots.Clear();
+            SpawnCooldowns.Clear();
+            CommandCooldowns.Clear();
             SettingManager manager = SettingManager.Instance;
             if (manager != null && _spawnSetting != null)
             {
@@ -104,6 +112,26 @@ namespace NS_site27_api.Modules.ScpImprovement
             Instance = null;
         }
 
+        private static void OnPlayerDamaged(ReferenceHub victim, DamageHandlerBase handler)
+        {
+            if (handler is not Scp049DamageHandler { DamageSubType: Scp049DamageHandler.AttackType.Scp0492 } bite)
+                return;
+
+            var attacker = bite.Attacker.Hub;
+            if (attacker == null || !attacker.IsDummy) return;
+
+            foreach (var pair in Bots)
+            {
+                foreach (var bot in pair.Value)
+                {
+                    if (bot?.Zombie == null || bot.Zombie.ReferenceHub != attacker) continue;
+                    if (!pair.Key.IsDestroyed && pair.Key.Role == RoleTypeId.Scp049)
+                        pair.Key.SendHitMarker(0.7f);
+                    return;
+                }
+            }
+        }
+
         private static void OnSpawnKey(Player player, SettingBase setting)
         {
             if (player == null || setting is not KeybindSetting keybind || !keybind.IsPressed)
@@ -111,9 +139,21 @@ namespace NS_site27_api.Modules.ScpImprovement
                 return;
             }
 
-            if (player.Role != RoleTypeId.Scp049 || !player.IsAlive)
+            _ = TrySpawnBot(player, out _);
+        }
+
+        internal static bool TrySpawnBot(Player player, out string response)
+        {
+            if (Instance == null || player == null || player.Role != RoleTypeId.Scp049 || !player.IsAlive)
             {
-                return;
+                response = "仅存活的 SCP-049 可以生成僵尸。";
+                return false;
+            }
+
+            if (IsOnCooldown(SpawnCooldowns, player, out float cooldownRemaining))
+            {
+                response = $"冷却中，还需 {cooldownRemaining:F1} 秒";
+                return false;
             }
 
             if (!Bots.TryGetValue(player, out List<BetterZombie> list))
@@ -124,19 +164,23 @@ namespace NS_site27_api.Modules.ScpImprovement
 
             if (GetCurrentMaxBot(player, list) <= 0)
             {
+                response = "僵尸数量已达控制上限。";
                 player.SendHint("<size=24><color=red>僵尸数量已达控制上限</color></size>", 3f);
-                return;
+                return false;
             }
 
             BetterZombie bot = BetterZombie.Create(player);
             if (bot == null)
             {
-                return;
+                response = "僵尸生成失败。";
+                return false;
             }
 
             list.Add(bot);
+            SpawnCooldowns[player] = Time.time + 0.5f;
             int remainingBots = GetCurrentMaxBot(player, list);
             int currentBots = Instance.Config.MaxBots - remainingBots;
+            response = $"已生成僵尸 ({currentBots}/{Instance.Config.MaxBots})。";
             player.SendHint($"<size=22><color=#07CDC6>已生成僵尸 ({currentBots}/{Instance.Config.MaxBots})</color></size>", 3f);
 
             if (Instance.Config.BotLifetime > 0f)
@@ -150,6 +194,8 @@ namespace NS_site27_api.Modules.ScpImprovement
                     }
                 });
             }
+
+            return true;
         }
 
         private static int GetCurrentMaxBot(Player player, List<BetterZombie> list)
@@ -176,28 +222,44 @@ namespace NS_site27_api.Modules.ScpImprovement
                 return;
             }
 
-            if (player.Role != RoleTypeId.Scp049 || !player.IsAlive)
+            _ = TryCommandBots(player, out _);
+        }
+
+        internal static bool TryCommandBots(Player player, out string response)
+        {
+            if (Instance == null || player == null || player.Role != RoleTypeId.Scp049 || !player.IsAlive)
             {
-                return;
+                response = "仅存活的 SCP-049 可以指挥僵尸。";
+                return false;
+            }
+
+            if (IsOnCooldown(CommandCooldowns, player, out float cooldownRemaining))
+            {
+                response = $"冷却中，还需 {cooldownRemaining:F1} 秒";
+                return false;
             }
 
             if (!Bots.TryGetValue(player, out List<BetterZombie> list) || list.Count == 0)
             {
-                return;
+                response = "你没有可指挥的僵尸。";
+                return false;
             }
 
             Ray ray = new(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
             if (!Physics.Raycast(ray, out RaycastHit hit, 45f, LayerMask.GetMask("Default", "Hitbox", "Glass", "CCTV", "Door")))
             {
-                return;
+                response = "未找到可指挥的目标或位置。";
+                return false;
             }
 
             if (hit.collider.TryGetComponent(out HitboxIdentity hitbox))
             {
                 Player target = Player.Get(hitbox.TargetHub);
-                if (target == null || target == player)
+                if (target == null || target.IsDestroyed || !target.IsAlive ||
+                    !HitboxIdentity.IsEnemy(player.ReferenceHub, target.ReferenceHub))
                 {
-                    return;
+                    response = "不能将僵尸指向该目标。";
+                    return false;
                 }
 
                 foreach (BetterZombie bot in list)
@@ -205,6 +267,7 @@ namespace NS_site27_api.Modules.ScpImprovement
                     bot?.LockTo(target);
                 }
 
+                response = $"僵尸目标：{target.Nickname}";
                 player.SendHint($"<size=22><color=#FF9999>僵尸目标: {target.Nickname}</color></size>", 2f);
             }
             else
@@ -214,8 +277,31 @@ namespace NS_site27_api.Modules.ScpImprovement
                     bot?.MoveToPosition(hit.point);
                 }
 
+                response = "僵尸已前往标记位置。";
                 player.SendHint("<size=22><color=#07CDC6>僵尸前往标记位置</color></size>", 2f);
             }
+
+            CommandCooldowns[player] = Time.time + 0.5f;
+            return true;
+        }
+
+        private static bool IsOnCooldown(Dictionary<Player, float> cooldowns, Player player, out float remaining)
+        {
+            remaining = 0f;
+            if (!cooldowns.TryGetValue(player, out float cooldownUntil))
+            {
+                return false;
+            }
+
+            remaining = cooldownUntil - Time.time;
+            if (remaining > 0f)
+            {
+                return true;
+            }
+
+            cooldowns.Remove(player);
+            remaining = 0f;
+            return false;
         }
 
         private static void OnChangingRole(PlayerChangingRoleEventArgs ev)
@@ -225,6 +311,8 @@ namespace NS_site27_api.Modules.ScpImprovement
                 return;
             }
 
+            SpawnCooldowns.Remove(ev.Player);
+            CommandCooldowns.Remove(ev.Player);
             if (ev.OldRole.RoleTypeId == RoleTypeId.Scp049 && ev.NewRole != RoleTypeId.Scp049)
             {
                 DestroyBots(ev.Player);
@@ -252,6 +340,8 @@ namespace NS_site27_api.Modules.ScpImprovement
         {
             if (ev.Player != null)
             {
+                SpawnCooldowns.Remove(ev.Player);
+                CommandCooldowns.Remove(ev.Player);
                 DestroyBots(ev.Player);
             }
         }
@@ -282,6 +372,36 @@ namespace NS_site27_api.Modules.ScpImprovement
             }
 
             _ = Bots.Remove(owner);
+        }
+    }
+
+    [CommandHandler(typeof(ClientCommandHandler))]
+    public class Scp049SpawnCommand : ICommand
+    {
+        public string Command => "049spawn";
+
+        public string[] Aliases => new[] { "049s" };
+
+        public string Description => "生成一只受你控制的僵尸";
+
+        public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
+        {
+            return Scp049ControlModule.TrySpawnBot(Player.Get(sender), out response);
+        }
+    }
+
+    [CommandHandler(typeof(ClientCommandHandler))]
+    public class Scp049CommandBotsCommand : ICommand
+    {
+        public string Command => "049command";
+
+        public string[] Aliases => new[] { "049c" };
+
+        public string Description => "指挥僵尸前往准星指向的目标或位置";
+
+        public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
+        {
+            return Scp049ControlModule.TryCommandBots(Player.Get(sender), out response);
         }
     }
 }

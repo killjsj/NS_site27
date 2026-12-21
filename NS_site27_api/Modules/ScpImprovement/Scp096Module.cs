@@ -175,7 +175,7 @@ namespace NS_site27_api.Modules.ScpImprovement
                         }
 
                         byte intensity = (byte)Mathf.Clamp(Mathf.RoundToInt((boost - 1f) * 100f), 0, 255);
-                        player.EnableEffect<MovementBoost>(intensity, interval + 0.2f, true);
+                        player.EnableEffect<MovementBoost>(intensity, interval + 0.2f);
                     }
                 }
                 catch (Exception ex)

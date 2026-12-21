@@ -2,6 +2,7 @@ using CustomPlayerEffects;
 using HarmonyLib;
 using LabApi.Events.Arguments.Scp939Events;
 using LabApi.Features.Wrappers;
+using MEC;
 using NS_site27_api.Core;
 using PlayerRoles;
 using PlayerRoles.PlayableScps.Scp939;
@@ -106,6 +107,12 @@ namespace NS_site27_api.Modules.ScpImprovement
             if (ev.Target != null && !ev.Target.HasEffect<AmnesiaVision>())
             {
                 ev.Target.EnableEffect<AmnesiaVision>(1, Config.NoEffectDuration);
+                var o = new Effects.Outlines.OutlineEffect(ev.Attacker.NetworkId, 0, Color.red, 1f, 0f, true, true, null);
+                ev.Target.TryAddOutline(o);
+                Timing.CallDelayed(Config.NoEffectDuration, () =>
+                {
+                    ev.Target.TryRemoveOutline(o);
+                });
             }
         }
 

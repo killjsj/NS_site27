@@ -107,7 +107,7 @@ namespace NS_site27_api.Modules._Keycard
         private void OnChangedItem(PlayerChangedItemEventArgs ev)
         {
                         Player player = ev.Player;
-            if (player == null || ev.NewItem == null)
+            if (player == null || ev.NewItem == null || string.IsNullOrWhiteSpace(player.UserId))
             {
                 return;
             }
@@ -118,7 +118,7 @@ namespace NS_site27_api.Modules._Keycard
                 return;
             }
 
-            if (!_cachedCards.TryGetValue(player.UserId, out List<(bool enable, string card, string text, string holder, string color, string permColor, string displayName, int? rank, bool applyToAll)> cards))
+            if (!_cachedCards.TryGetValue(player.UserId, out var cards))
             {
                 return;
             }

@@ -63,12 +63,14 @@ namespace NS_site27_api.Modules.PlayerManagement
         }
         public static void Starting(WarheadStartingEventArgs ev)
         {
-            Player player = ev.Player == null ? null : Player.Get(ev.Player.ReferenceHub);
+            Player player = ev.Player;
+            if (player.IsHost) return;
             NukeInteractions.Add(new NukeInteractInfo { Interactor = player, InteractTime = Time.time, acted = true });
         }
         public static void Stopping(WarheadStoppingEventArgs ev)
         {
-            Player player = ev.Player == null ? null : Player.Get(ev.Player.ReferenceHub);
+            Player player = ev.Player;
+            if (player.IsHost) return;
             NukeInteractions.Add(new NukeInteractInfo { Interactor = player, InteractTime = Time.time, acted = false });
         }
         public static void ChangingRole(PlayerChangingRoleEventArgs ev)

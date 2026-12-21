@@ -1,161 +1,135 @@
+using FacilityNavigation.Runtime;
 using LabApi.Events.Arguments.ServerEvents;
 using LabApi.Events.Handlers;
 using LabApi.Features.Wrappers;
 using MapGeneration;
+using MEC;
 using NS_site27_api.Core;
+using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
-using UnityEngine.AI;
 using Logger = LabApi.Features.Console.Logger;
 
 namespace FacilityNavigation
 {
-    public class PathModule : ModuleBase<NullModuleConfig>
+    public class PathModule : ModuleBase<NavigationConfig>
     {
         public override string ModuleName => "path";
 
-        public static Dictionary<string, Mesh> readableMeshes = new();
+        internal static RuntimeNavMeshService Runtime { get; } = new();
+        public static bool IsReady => Runtime.IsBuilt && SeedSynchronizer.MapGenerated;
+        public static RoomNavigationIndex RoomIndex => IsReady ? Runtime.Rooms : null;
+        public static int MapGeneration { get; private set; }
+
+        private CoroutineHandle _load;
+        private bool _enabled;
 
         public override void OnEnable()
         {
-            return;
-            LoadReadableMeshes(Path.Combine(ModuleConfigManager.ConfigDir, "readable_meshes.bundle"));
-
-            ServerEvents.WaitingForPlayers += w;
+            if (_enabled) return;
+            _enabled = true;
             ServerEvents.MapGenerated += OnMapGenerated;
+            ServerEvents.RoundRestarted += ClearMap;
+            if (SeedSynchronizer.MapGenerated) StartBake();
         }
 
         public override void OnDisable()
         {
-            return;
-            ServerEvents.WaitingForPlayers -= w;
+            _enabled = false;
             ServerEvents.MapGenerated -= OnMapGenerated;
+            ServerEvents.RoundRestarted -= ClearMap;
+            ClearMap();
         }
 
-        private void OnMapGenerated(MapGeneratedEventArgs ev)
+        public override void OnReloadConfig()
         {
-            RoomGraph.Invalidate();
-            RoomGraph.EnsureBuilt();
-
-            Logger.Info($"[PATH] RoomGraph ready: {RoomGraph.Nodes.Count} rooms / {RoomGraph.EdgeCount} edges");
+            if (_enabled && SeedSynchronizer.MapGenerated) StartBake();
         }
-        public static LayerMask layer = 0;
 
-        public void w()
+        private void OnMapGenerated(MapGeneratedEventArgs ev) => StartBake();
+
+        private void ClearMap()
         {
-            List<int> layers = new();
+            MapGeneration = unchecked(MapGeneration + 1);
+            if (_load.IsRunning) Timing.KillCoroutines(_load);
+            _load = default;
+            Runtime.Clear();
+            RuntimeNavigationTiming.Reset();
+            RoomGraph.Clear();
+        }
 
-            GameObject s = new();
-            NavMeshSurface surf = s.AddComponent<NavMeshSurface>();
+        private void StartBake()
+        {
+            ClearMap();
+            var config = Config;
+            var changes = new List<string>();
+            config.Normalize(changes);
+            if (changes.Count > 0) Logger.Warn($"[PATH] {string.Join(", ", changes)}");
+            _load = Timing.RunCoroutine(BakeMap(MapGeneration, config));
+        }
 
-            foreach (RoomIdentifier room in RoomIdentifier.AllRoomIdentifiers)
+        private IEnumerator<float> BakeMap(int generation, NavigationConfig config)
+        {
+            while (_enabled && generation == MapGeneration && !SeedSynchronizer.MapGenerated)
+                yield return Timing.WaitForSeconds(0.25f);
+            // Let connector Start() callbacks register rooms and remove blocked clutter.
+            yield return Timing.WaitForOneFrame;
+            yield return Timing.WaitForOneFrame;
+
+            float retry = 1f;
+            while (_enabled && generation == MapGeneration && SeedSynchronizer.MapGenerated)
             {
-                if (room.gameObject.activeSelf)
+                // Drive the bake in the same coroutine so restart also cancels a pending bake.
+                using var bake = Runtime.BuildAsync(config, generation);
+                while (_enabled && generation == MapGeneration)
                 {
-                    Collider[] colliders = room.gameObject.GetComponentsInChildren<Collider>();
-                    foreach (Collider col in colliders)
+                    try
                     {
-                        if (!layers.Contains(col.gameObject.layer))
-                        {
-                            layers.Add(col.gameObject.layer);
-                            layer |= col.gameObject.layer;
-                        }
+                        if (!bake.MoveNext()) break;
                     }
+                    catch (Exception ex)
+                    {
+                        Logger.Error($"[PATH] NAV_BAKE_FAILED generation={generation} {ex}");
+                        Runtime.Clear();
+                        break;
+                    }
+                    yield return bake.Current;
                 }
-            }
 
-            surf.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
-            surf.layerMask = layer;
-            surf.overrideVoxelSize = true;
-            surf.voxelSize = 0.0625f;
-            surf.overrideTileSize = true;
-            surf.tileSize = 384;
-            surf.collectObjects = CollectObjects.All;
-            Dictionary<MeshCollider, Mesh> Meshes = new();
-            foreach (Room r in Room.List)
-            {
-                ReplaceMesh(r, Meshes);
-            }
-
-            surf.BuildNavMesh();
-            foreach (KeyValuePair<MeshCollider, Mesh> kvp in Meshes)
-            {
-                kvp.Key.sharedMesh = kvp.Value;
+                if (generation != MapGeneration || !_enabled || Runtime.IsBuilt) yield break;
+                Runtime.Clear();
+                Logger.Warn($"[PATH] NAV_LOAD_RETRY generation={generation} retry_seconds={retry}");
+                yield return Timing.WaitForSeconds(retry);
+                retry = Mathf.Min(15f, retry * 2f);
             }
         }
 
-        private static void ReplaceMesh(Room room, Dictionary<MeshCollider, Mesh> originalMeshes)
+        public static RuntimeBotNavigator CreateNavigator(ReferenceHub player)
         {
-            MeshCollider[] filters = room.GameObject.GetComponentsInChildren<MeshCollider>(true);
-            foreach (MeshCollider filter in filters)
-            {
-                if (filter.sharedMesh == null)
-                {
-                    continue;
-                }
-
-                if (readableMeshes.TryGetValue(filter.sharedMesh.name.Replace("(Instance)", "").Trim(), out Mesh readableMesh))
-                {
-                    originalMeshes[filter] = filter.sharedMesh;
-                    filter.sharedMesh = readableMesh;
-                }
-            }
+            return player == null ? throw new ArgumentNullException(nameof(player)) : new RuntimeBotNavigator(player, Runtime);
         }
 
-        private void LoadReadableMeshes(string bundlePath)
-        {
-            Logger.Info($"Load form {bundlePath}");
-            if (!File.Exists(bundlePath))
-            {
-                Logger.Error("[PATH] readable_meshes.bundle not found! Using empty list.");
-                return;
-            }
+        public static void RequestReconcile() => Runtime.RequestReconcile();
 
-            AssetBundle bundle = AssetBundle.LoadFromFile(bundlePath);
-            if (bundle == null)
-            {
-                Logger.Error("[PATH] Failed to load AssetBundle.");
-                return;
-            }
-
-            Mesh[] allMeshes = bundle.LoadAllAssets<Mesh>();
-            int s = 0;
-            int a = 0;
-            foreach (Mesh mesh in allMeshes)
-            {
-                a++;
-                if (mesh.name != null)
-                {
-                    string key = mesh.name.Replace("(Instance)", "").Trim();
-                    readableMeshes[key] = mesh;
-                    s++;
-                }
-            }
-
-            bundle.Unload(false);
-            Logger.Info($"[PATH] Loaded {readableMeshes.Count} readable meshes from AssetBundle. a:{a},s{s}");
-        }
+        public static string DescribeNavigation() => Runtime.Describe();
 
         public static bool TryFindPathAtoB(Vector3 a, Vector3 b,
             out List<Vector3> corners, out List<RoomNode> routeRooms)
         {
-            RoomGraph.EnsureBuilt();
             return NavPathBuilder.TryBuildFullPath(a, b, out corners, out routeRooms);
         }
 
         public static bool TryFindPathAtoB(Player player, Vector3 target,
             out List<Vector3> corners, out List<RoomNode> routeRooms)
         {
-            return TryFindPathAtoB(player.Position, target, out corners, out routeRooms);
+            return NavPathBuilder.TryBuildFullPath(player, target, out corners, out routeRooms);
         }
 
         public static string DescribeRoute(List<RoomNode> rooms, List<Vector3> corners)
         {
-            return rooms == null || rooms.Count == 0
-                ? "unreachable"
-                : $"{rooms.Count} rooms | {corners.Count} waypoints\n" +
-                   RoomGraph.FormatPathDetailed(rooms);
+            if (corners == null || corners.Count == 0) return "unreachable";
+            if (rooms == null || rooms.Count == 0) return $"{corners.Count} waypoints";
+            return $"{rooms.Count} rooms | {corners.Count} waypoints\n" + RoomGraph.FormatPathDetailed(rooms);
         }
     }
 }

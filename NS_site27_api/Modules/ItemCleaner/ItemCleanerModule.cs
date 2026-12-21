@@ -131,13 +131,8 @@ namespace NS_site27_api.Modules.ItemCleaner
                 foreach (Ragdoll item in Ragdoll.List.ToArray())
                 {
                     bool clean = true;
-                    foreach (var s049 in PlayerHUDManager.Scp.Where(x => x.Role == RoleTypeId.Scp049))
-                    {
-                        if (Vector3.Distance(s049.Position, item.Position) < 20)
-                        {
-                            clean = false;
-                            break;
-                        }
+                    if (item.Base.Info.ExistenceTime < 20) { 
+                        clean = false; 
                     }
                     if (clean)
                     {

@@ -1,4 +1,8 @@
 using CustomPlayerEffects;
+using Effects.Outlines;
+using Effects.Outlines.OutlineModifiers;
+using LabApi.Events.Arguments.Scp049Events;
+using LabApi.Events.Handlers;
 using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core;
@@ -61,9 +65,17 @@ namespace NS_site27_api.Modules.ScpImprovement
         {
             Instance = this;
             HealModifiers.Register(this);
+            Scp049Events.Attacked += Attacked;
             _loop = Timing.RunCoroutine(Loop());
         }
-
+        public void Attacked(Scp049AttackedEventArgs ev)
+        {
+            if(ev.InstantKill || ev.Target == null)
+            {
+                return;
+            }
+            CorePlugin.RunCoroutine(OutLineLoop(ev.Target));
+        }
         public override void OnDisable()
         {
             HealModifiers.Unregister(this);
@@ -72,6 +84,7 @@ namespace NS_site27_api.Modules.ScpImprovement
             {
                 Timing.KillCoroutines(_loop);
             }
+            Scp049Events.Attacked -= Attacked;
         }
         public float GetHealMultiplier(Player player)
         {
@@ -121,6 +134,30 @@ namespace NS_site27_api.Modules.ScpImprovement
             return target / 4.6f;
         }
 
+        private IEnumerator<float> OutLineLoop(Player player)
+        {
+            var l = new List<OutlineEffect>();
+            foreach (Player item in Player.ReadyList.ToArray())
+            {
+                if (!item.IsSCP) continue;
+                var o = new Effects.Outlines.OutlineEffect(item.NetworkId, 15, Color.paleVioletRed, 6f, 4f, true, false, new(){ new DistanceBasedOutlineModifier(0,0.4f,8,10)});
+                l.Add(o);
+                player.TryAddOutline(o);
+            }
+            yield return Timing.WaitForSeconds(0.2f);
+            while(player != null && player.HasEffect<CardiacArrest>())
+            {
+                yield return Timing.WaitForSeconds(0.2f);
+            }
+            if(player != null)
+            {
+                foreach (var item in l)
+                {
+                    player.TryRemoveOutline(item
+                        );
+                }
+            }
+        }
         private IEnumerator<float> Loop()
         {
             while (true)
@@ -130,20 +167,24 @@ namespace NS_site27_api.Modules.ScpImprovement
                 {
                     foreach (Player player in Player.ReadyList.ToArray())
                     {
-                        if (player == null || !player.IsAlive || player.Role != RoleTypeId.Scp049 || player.IsDummy)
+                        if (player == null || !player.IsAlive)
                         {
                             continue;
                         }
+                        if(player.Role == RoleTypeId.Scp049){
+                            float boost = GetSpeedMultiplier(player);
+                            if (boost <= 1.0001f)
+                            {
+                                //player.DisableEffect<MovementBoost>();
+                                continue;
+                            }
 
-                        float boost = GetSpeedMultiplier(player);
-                        if (boost <= 1.0001f)
-                        {
-                            //player.DisableEffect<MovementBoost>();
-                            continue;
+                            byte intensity = (byte)Mathf.Clamp(Mathf.RoundToInt((boost - 1f) * 100f), 0, 255);
+                            player.EnableEffect<MovementBoost>(intensity, interval + 0.2f, true);
                         }
-
-                        byte intensity = (byte)Mathf.Clamp(Mathf.RoundToInt((boost - 1f) * 100f), 0, 255);
-                        player.EnableEffect<MovementBoost>(intensity, interval + 0.2f, true);
+                        else
+                        {
+                        }
                     }
                 }
                 catch (Exception ex)

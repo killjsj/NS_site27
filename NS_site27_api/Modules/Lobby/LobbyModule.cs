@@ -33,6 +33,7 @@ namespace NS_site27_api.Modules.Lobby
         public void Verified(PlayerJoinedEventArgs ev)
         {
                         Player player = ev.Player;
+            if (Round.IsRoundStarted) return;
             player.ReferenceHub.roleManager.ServerSetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None, PlayerRoles.RoleSpawnFlags.All);
             player.AddLayer("PlayerCountLayer");
         }

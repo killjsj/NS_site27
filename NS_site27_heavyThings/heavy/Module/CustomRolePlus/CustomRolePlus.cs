@@ -1,7 +1,6 @@
 using Player = LabApi.Features.Wrappers.Player;
 using Item = LabApi.Features.Wrappers.Item;
 using Pickup = LabApi.Features.Wrappers.Pickup;
-using PlayerRoles;
 using Log = LabApi.Features.Console.Logger;
 using DisplayKit.Elements;
 using InventorySystem.Items.Firearms.Attachments;
@@ -139,46 +138,8 @@ namespace NS_site27_heavy.Modules.CustomContent
             }
         }
     }
-    public abstract class CustomRolePlus
+    public abstract class CustomRolePlus : CustomRole
     {
-        internal static readonly Dictionary<Player, CustomRolePlus> Active = new();
-        public IEnumerable<Player> TrackedPlayers => Active.Where(x => x.Value == this).Select(x => x.Key);
-        public static CustomRolePlus For(Player player) => Active.TryGetValue(player, out var role) ? role : null;
-        public bool Check(Player player) => For(player) == this;
-        public abstract uint Id { get; set; }
-        public abstract string Name { get; set; }
-        public abstract string Description { get; set; }
-        public abstract string CustomInfo { get; set; }
-        public abstract int MaxHealth { get; set; }
-        public abstract RoleTypeId Role { get; set; }
-        public virtual void Init() { }
-        public virtual void Destroy() { }
-        protected virtual void ShowMessage(Player player) { }
-
-        public bool AddRole(Player player)
-        {
-            if (player == null || player.IsDestroyed) return false;
-            player.SetRole(Role);
-            if (player.Role != Role) return false;
-            Remove(player);
-            Active[player] = this;
-            player.MaxHealth = MaxHealth;
-            player.Health = MaxHealth;
-            if (!string.IsNullOrEmpty(CustomInfo)) player.CustomInfo = CustomInfo;
-            RoleAdded(player);
-            ShowMessage(player);
-            return true;
-        }
-
-        internal static void Remove(Player player)
-        {
-            if (!Active.TryGetValue(player, out var role)) return;
-            Active.Remove(player);
-            if (!player.IsDestroyed && !string.IsNullOrEmpty(role.CustomInfo) && player.CustomInfo == role.CustomInfo)
-                player.CustomInfo = string.Empty;
-            role.RoleRemoved(player);
-        }
-
         public List<AbilityBase> abilities = new();
 
         public static void AddAbilityMessage(Player player)
@@ -215,7 +176,7 @@ namespace NS_site27_heavy.Modules.CustomContent
             set.RoleAbilities.Clear();
 
         }
-        protected virtual void RoleAdded(Player player)
+        protected override void RoleAdded(Player player)
         {
             ClearStaleRoleAbilities(player);
             AddAbilityMessage(player);
@@ -248,7 +209,7 @@ namespace NS_site27_heavy.Modules.CustomContent
             }
         }
 
-        protected virtual void RoleRemoved(Player player)
+        protected override void RoleRemoved(Player player)
         {
             ClearStaleRoleAbilities(player);
             if (!CustomItemPlus.PlayerItems.ContainsKey(player)) RemoveAbilityMessage(player);

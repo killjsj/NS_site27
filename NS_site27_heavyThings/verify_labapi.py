@@ -18,7 +18,7 @@ def check_heavy_sources():
         r"\b(?:class|interface)\s+(?:BotZombie|BetterZombie|PlayerFollower|Scp049ControlModule|"
         r"SettingManager|ScpToPlayerChat|IModule|ModuleBase|ModuleConfigManager|ModuleConfigStore)\b"
     )
-    legacy_content = re.compile(r"\b(?:CustomRole|CustomItem|NS_site27_api\.Modules\.CustomRolePlus)\b")
+    legacy_content = re.compile(r"\b(?:CustomItem|NS_site27_api\.Modules\.CustomRolePlus)\b")
     # Include source files left outside the classic project's explicit Compile list.
     for path in (HEAVY / "heavy").rglob("*.cs"):
         code = re.sub(r"//[^\n]*|/\*.*?\*/", "", path.read_text(encoding="utf-8-sig"), flags=re.S)
@@ -35,6 +35,10 @@ def check_project(folder):
         if LEGACY.search(file.read_text(encoding="utf-8-sig")):
             raise ValueError(f"Legacy dependency in {file}")
     files = [folder / x.attrib["Include"].replace("\\", "/") for x in root.findall(".//{*}Compile")]
+    if folder == HEAVY:
+        role = HEAVY / "heavy/Module/CustomRolePlus/CustomRole.cs"
+        if role not in files or not role.with_name("LICENSE-EXILED.txt").is_file():
+            raise ValueError("Missing local CustomRole implementation or upstream license")
     if not files or len(files) != len(set(files)):
         raise ValueError(f"Empty or duplicate source list in {project}")
     pairs = 0

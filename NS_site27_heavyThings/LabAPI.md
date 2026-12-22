@@ -2,6 +2,12 @@
 
 目标版本为 Northwood.LabAPI 1.1.7。Heavy 依赖同一解决方案的 NS_site27_api，由主插件提供设置菜单、DisplayKit 和导航服务。Heavy 和 NS_site27_api 共用模块基类和配置读取代码，各自保留配置目录与缓存。请用同一提交构建并同时更新两个 DLL。先在测试服验证，避免与旧版 Heavy 同时加载。
 
+## 自定义角色
+
+LabAPI 1.1.7 提供玩家和基础角色接口。Heavy 的 [CustomRole.cs](heavy/Module/CustomRolePlus/CustomRole.cs) 移植自 ExMod Team 的 [EXILED v9.15.3](https://github.com/ExMod-Team/EXILED/blob/4b59d10a1fd5d491e9ded4866431cb72512f7b0a/EXILED/Exiled.CustomRoles/API/Features/CustomRole.cs)，该文件沿用 [CC BY-SA 3.0](heavy/Module/CustomRolePlus/LICENSE-EXILED.txt)。部署无需安装 EXILED。
+
+本地基类提供注册、按 ID、名称、类型或玩家查询、角色分配和移除。每名玩家同时保留一个 Heavy 角色。角色未指定 Inventory 时沿用原生装备。CustomRolePlus 继续处理 Heavy 技能和 HUD。波次和友伤使用现有模块，未移植 EXILED 的自动生成系统、友伤表和 .special 命令。
+
 ## 构建
 
 在 Windows 上使用支持 C# 11 的 Visual Studio MSBuild，安装 .NET Framework 4.8 和 4.8.1 开发包。准备与服务器版本一致的 SCPSL_Data 下的 Managed 目录、AudioManagerAPI.dll 及 ProjectMER。两个项目使用相同的 MSBuild 属性。
@@ -39,7 +45,7 @@ Windows 构建成功后，如果 LabApiRoot 下已有 plugins\global，构建事
 3. 对存活的测试玩家执行 s27_give item 411 42。丢弃后由第二名玩家拾取，确认技能随物品转移，普通硬币不触发该技能。
 4. 在有等待复活玩家的回合中分别执行 s27_forcewave test 和 s27_forcewave air-test。检查动画、角色分配和重力恢复。
 5. 检查决斗双方能互相造成伤害，旁观玩家不受影响。检查炮塔弹药与血量显示。当前炮塔标签统一显示绿色，弹药耗尽时显示黄色。
-6. 启用 NS_site27_api 的 Scp049ControlModule 后执行 `s27_give role 37193221 42`。确认 b049 能用鼠标右键召唤僵尸、中键指挥僵尸，或在客户端控制台执行 `.049spawn` 和 `.049command`。按键以主插件配置为准。Heavy 已移除 BotZombie 命令。换角色后检查僵尸回收。
+6. 启用 NS_site27_api 的 Scp049ControlModule 后执行 `s27_give role 37193221 42`。再用角色名执行 `s27_give role b049 42`，确认没有重复绑定技能。确认 b049 能用鼠标右键召唤僵尸、中键指挥僵尸，或在客户端控制台执行 `.049spawn` 和 `.049command`。按键以主插件配置为准。Heavy 已移除 BotZombie 命令。换角色后检查僵尸回收。
 7. 第二回合和插件重载后重复测试，确认没有重复按键响应、残留假人或重复波次。
 
 在仓库根目录运行 python NS_site27_heavyThings/verify_labapi.py 可离线检查编译清单、旧依赖、共享包版本及事件配对。此检查不编译 C#，也不加载游戏 DLL。

@@ -25,7 +25,6 @@ namespace NS_site27_heavy.Modules.CustomContent
     internal static class Registry
     {
         internal static readonly Dictionary<uint, CustomItemPlus> Items = new();
-        internal static readonly Dictionary<uint, CustomRolePlus> Roles = new();
         private static readonly abilitiesLayer Layer = new();
         private static CoroutineHandle checker;
         private static bool layerRegistered;
@@ -44,10 +43,8 @@ namespace NS_site27_heavy.Modules.CustomContent
                     if (typeof(CustomRolePlus).IsAssignableFrom(type))
                     {
                         var role = (CustomRolePlus)Activator.CreateInstance(type);
-                        if (Roles.ContainsKey(role.Id)) throw new InvalidOperationException($"Duplicate role ID {role.Id}");
-                        try { role.Init(); }
-                        catch { role.Destroy(); throw; }
-                        Roles.Add(role.Id, role);
+                        if (role.IsEnabled && !role.TryRegister())
+                            throw new InvalidOperationException($"Duplicate or invalid role {role}");
                     }
                     else if (typeof(CustomItemPlus).IsAssignableFrom(type))
                     {
@@ -73,7 +70,7 @@ namespace NS_site27_heavy.Modules.CustomContent
             InventoryExtensions.OnItemRemoved += Removed;
             ItemPickupBase.OnPickupDestroyed += Destroyed;
             ServerEvents.RoundRestarted += Reset;
-            Logger.Info($"Heavy registered {Roles.Count} roles and {Items.Count} items.");
+            Logger.Info($"Heavy registered {CustomRole.Registered.Count} roles and {Items.Count} items.");
             checker = Timing.RunCoroutine(CustomItemPlus.AvailabilityChecker());
         }
 
@@ -93,22 +90,20 @@ namespace NS_site27_heavy.Modules.CustomContent
             Reset();
             foreach (var item in Items.Values)
                 try { item.Unregister(); } catch (Exception ex) { Logger.Error(ex); }
-            foreach (var role in Roles.Values)
-                try { role.Destroy(); } catch (Exception ex) { Logger.Error(ex); }
+            foreach (var role in CustomRole.Registered.ToArray())
+                try { role.TryUnregister(); } catch (Exception ex) { Logger.Error(ex); }
             Items.Clear();
-            Roles.Clear();
             if (layerRegistered && DisplayKitRunner.Instance != null) Layer.OnDisable();
             layerRegistered = false;
         }
 
         private static void Reset()
         {
-            foreach (var player in CustomRolePlus.Active.Keys.Union(CustomItemPlus.PlayerItems.Keys).ToArray())
+            foreach (var player in CustomRole.Registered.SelectMany(role => role.TrackedPlayers).Union(CustomItemPlus.PlayerItems.Keys).ToArray())
             {
                 try { Clear(player); }
                 catch (Exception ex) { Logger.Error(ex); }
             }
-            CustomRolePlus.Active.Clear();
             KeyAbility.activeAbilities.Clear();
             PassAbility.activeAbilities.Clear();
             ItemKeyAbility.activeAbilities.Clear();
@@ -120,7 +115,7 @@ namespace NS_site27_heavy.Modules.CustomContent
 
         private static void Clear(Player player)
         {
-            CustomRolePlus.Remove(player);
+            CustomRole.Remove(player);
             if (CustomItemPlus.PlayerItems.TryGetValue(player, out var items))
                 foreach (var (serial, _) in items.ToArray()) CustomItemPlus.Detach(player, serial);
             PlayerAbilitySet.PlayerAbilities.Remove(player);
@@ -131,7 +126,7 @@ namespace NS_site27_heavy.Modules.CustomContent
         {
             if (ev.Player != null) Clear(ev.Player);
         }
-        private static void ChangedRole(PlayerChangedRoleEventArgs ev) => CustomRolePlus.Remove(ev.Player);
+        private static void ChangedRole(PlayerChangedRoleEventArgs ev) => CustomRole.Remove(ev.Player);
         private static void PickedUp(PlayerPickedUpItemEventArgs ev) => ev.Item.GetItemsCustom()?.Acquire(ev.Player, ev.Item);
         private static void PickedUpArmor(PlayerPickedUpArmorEventArgs ev) => ev.Item.GetItemsCustom()?.Acquire(ev.Player, ev.Item);
         private static void Used(PlayerUsedItemEventArgs ev) => ev.Item.GetItemsCustom()?.Use(ev.Player, ev.Item);
@@ -175,26 +170,26 @@ namespace NS_site27_heavy.Modules.CustomContent
     {
         public string Command => "s27_give";
         public string[] Aliases => Array.Empty<string>();
-        public string Description => "s27_give <item|role> <id> <player id>";
+        public string Description => "s27_give role <id|name> <player id> | s27_give item <id> <player id>";
 
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
             if (!sender.CheckPermission(PlayerPermissions.ServerConfigs, out response)) return false;
             var args = arguments.ToArray();
             response = Description;
-            if (args.Length != 3 || !uint.TryParse(args[1], out var id) || !int.TryParse(args[2], out var target))
+            if (args.Length != 3 || !int.TryParse(args[2], out var target))
                 return false;
             var player = Player.Get(target);
             if (player == null) { response = "Player not found."; return false; }
             bool success;
             if (args[0] == "role")
             {
-                success = Registry.Roles.TryGetValue(id, out var role) && role.AddRole(player);
+                success = CustomRole.TryGet(args[1], out var role) && role.AddRole(player);
             }
             else if (args[0] == "item")
-                success = Registry.Items.TryGetValue(id, out var item) && item.Give(player);
+                success = uint.TryParse(args[1], out var id) && Registry.Items.TryGetValue(id, out var item) && item.Give(player);
             else return false;
-            response = success ? "Assigned." : "Unknown ID or assignment failed.";
+            response = success ? "Assigned." : "Unknown ID/name or assignment failed.";
             return success;
         }
     }

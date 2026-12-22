@@ -16,7 +16,7 @@ using UnityEngine;
 
 namespace NS_site27_heavy.heavy.SpecialWaveManager
 {
-    public class SpecWaveManager : ModuleBase<SpecWaveManager.SPWConfig>
+    public class SpecWaveManager : HeavyModule<SpecWaveManager.SPWConfig>
     {
         public override string ModuleName => "SWM";
         public static SpecWaveManager Ins;
@@ -190,7 +190,7 @@ namespace NS_site27_heavy.heavy.SpecialWaveManager
                 var roleAssignments = new Dictionary<ReferenceHub, PlayerRoles.RoleTypeId>();
                 foreach (var player in WaitingToSpawn)
                 {
-                    roleAssignments.Add(player.ReferenceHub, PlayerRoles.RoleTypeId.CustomRole);
+                    roleAssignments.Add(player.ReferenceHub, item.SpawnRole);
                 }
                 var LabEvent = new LabApi.Events.Arguments.ServerEvents.WaveRespawningEventArgs(item, roleAssignments);
                 LabApi.Events.Handlers.ServerEvents.OnWaveRespawning(LabEvent);
@@ -332,7 +332,7 @@ namespace NS_site27_heavy.heavy.SpecialWaveManager
                 StartingWave = false;
             }
         }
-        public class SPWConfig : ModuleConfigBase
+        public class SPWConfig : NS_site27_api.Core.ModuleConfigBase
         {
         }
     }

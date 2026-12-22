@@ -17,6 +17,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 {
     public class MainWave : SpecialWave, ICountedWave, IAnimWave, INeedInitWave, ITiming
     {
+        public override PlayerRoles.RoleTypeId SpawnRole => MainRole.r?.Role ?? PlayerRoles.RoleTypeId.FacilityGuard;
         public override string WaveName => "test";
 
         public int TotalCount => 3;

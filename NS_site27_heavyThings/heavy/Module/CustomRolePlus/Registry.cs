@@ -9,127 +9,17 @@ using LabApi.Features.Wrappers;
 using MEC;
 using NS_site27_api.Core.UI.DisplayKit;
 using NS_site27_heavy.Modules.Abilities;
-using PlayerRoles;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using UnityEngine;
 
-namespace NS_site27_api.Modules.CustomRolePlus
+namespace NS_site27_heavy.Modules.CustomContent
 {
     [AttributeUsage(AttributeTargets.Class)]
     internal sealed class HeavyItemAttribute : Attribute
     {
         public ItemType Type { get; }
         public HeavyItemAttribute(ItemType type) => Type = type;
-    }
-
-    public abstract class CustomRole
-    {
-        internal static readonly Dictionary<Player, CustomRole> Active = new();
-        public IEnumerable<Player> TrackedPlayers => Active.Where(x => x.Value == this).Select(x => x.Key);
-        public static CustomRole For(Player player) => Active.TryGetValue(player, out var role) ? role : null;
-        public bool Check(Player player) => For(player) == this;
-        public abstract uint Id { get; set; }
-        public abstract string Name { get; set; }
-        public abstract string Description { get; set; }
-        public abstract string CustomInfo { get; set; }
-        public abstract int MaxHealth { get; set; }
-        public abstract RoleTypeId Role { get; set; }
-        public virtual void Init() { }
-        public virtual void Destroy() { }
-        protected virtual void ShowMessage(Player player) { }
-        protected virtual void RoleAdded(Player player) { }
-        protected virtual void RoleRemoved(Player player) { }
-
-        public bool AddRole(Player player)
-        {
-            if (player == null || player.IsDestroyed) return false;
-            player.SetRole(Role);
-            if (player.Role != Role) return false;
-            Remove(player);
-            Active[player] = this;
-            player.MaxHealth = MaxHealth;
-            player.Health = MaxHealth;
-            if (!string.IsNullOrEmpty(CustomInfo)) player.CustomInfo = CustomInfo;
-            RoleAdded(player);
-            ShowMessage(player);
-            return true;
-        }
-
-        internal static void Remove(Player player)
-        {
-            if (!Active.TryGetValue(player, out var role)) return;
-            Active.Remove(player);
-            if (!player.IsDestroyed && !string.IsNullOrEmpty(role.CustomInfo) && player.CustomInfo == role.CustomInfo)
-                player.CustomInfo = string.Empty;
-            role.RoleRemoved(player);
-        }
-    }
-
-    public abstract class CustomItem
-    {
-        public abstract uint Id { get; set; }
-        public abstract string Name { get; set; }
-        public abstract string Description { get; set; }
-        public abstract float Weight { get; set; }
-        public virtual Vector3 Scale { get; set; } = Vector3.one;
-        public virtual ItemType Type { get; set; }
-        public virtual void Init() { }
-        public virtual void Destroy() { }
-        protected virtual void SubscribeEvents() { }
-        protected virtual void UnsubscribeEvents() { }
-        protected virtual void OnWaitingForPlayers() { }
-        protected virtual void ShowPickedUpMessage(Player player) { }
-        protected virtual void OnAcquired(Player player, Item item, bool displayMessage)
-        {
-            if (displayMessage) ShowPickedUpMessage(player);
-        }
-
-        internal void Register()
-        {
-            Init();
-            SubscribeEvents();
-            ServerEvents.WaitingForPlayers += OnWaitingForPlayers;
-        }
-
-        internal void Unregister()
-        {
-            ServerEvents.WaitingForPlayers -= OnWaitingForPlayers;
-            UnsubscribeEvents();
-            Destroy();
-        }
-
-        public bool Check(Item item) => item.GetItemsCustom() == this;
-        public bool Check(Pickup pickup) => pickup != null &&
-            CustomItemPlus.ItemMappingBySerial.TryGetValue(pickup.Serial, out var custom) && custom == this;
-
-        public virtual Pickup Spawn(Vector3 position)
-        {
-            var pickup = Pickup.Create(Type, position, Quaternion.identity, Scale, false);
-            if (pickup == null) return null;
-            pickup.Weight = Weight;
-            CustomItemPlus.ItemMappingBySerial[pickup.Serial] = (CustomItemPlus)this;
-            pickup.Spawn();
-            return pickup;
-        }
-
-        public virtual bool Give(Player player, bool displayMessage = true)
-        {
-            if (player == null || player.IsDestroyed || !player.IsAlive || player.IsInventoryFull) return false;
-            var item = player.AddItem(Type);
-            if (item == null) return false;
-            Acquire(player, item, displayMessage);
-            return true;
-        }
-
-        internal void Acquire(Player player, Item item, bool displayMessage = true)
-        {
-            if (CustomItemPlus.PlayerItems.TryGetValue(player, out var items) &&
-                items.Any(entry => entry.Item1 == item.Serial)) return;
-            OnAcquired(player, item, displayMessage);
-            CustomRolePlus.AddAbilityMessage(player);
-        }
     }
 
     internal static class Registry
@@ -213,12 +103,12 @@ namespace NS_site27_api.Modules.CustomRolePlus
 
         private static void Reset()
         {
-            foreach (var player in CustomRole.Active.Keys.Union(CustomItemPlus.PlayerItems.Keys).ToArray())
+            foreach (var player in CustomRolePlus.Active.Keys.Union(CustomItemPlus.PlayerItems.Keys).ToArray())
             {
                 try { Clear(player); }
                 catch (Exception ex) { Logger.Error(ex); }
             }
-            CustomRole.Active.Clear();
+            CustomRolePlus.Active.Clear();
             KeyAbility.activeAbilities.Clear();
             PassAbility.activeAbilities.Clear();
             ItemKeyAbility.activeAbilities.Clear();
@@ -230,7 +120,7 @@ namespace NS_site27_api.Modules.CustomRolePlus
 
         private static void Clear(Player player)
         {
-            CustomRole.Remove(player);
+            CustomRolePlus.Remove(player);
             if (CustomItemPlus.PlayerItems.TryGetValue(player, out var items))
                 foreach (var (serial, _) in items.ToArray()) CustomItemPlus.Detach(player, serial);
             PlayerAbilitySet.PlayerAbilities.Remove(player);
@@ -241,7 +131,7 @@ namespace NS_site27_api.Modules.CustomRolePlus
         {
             if (ev.Player != null) Clear(ev.Player);
         }
-        private static void ChangedRole(PlayerChangedRoleEventArgs ev) => CustomRole.Remove(ev.Player);
+        private static void ChangedRole(PlayerChangedRoleEventArgs ev) => CustomRolePlus.Remove(ev.Player);
         private static void PickedUp(PlayerPickedUpItemEventArgs ev) => ev.Item.GetItemsCustom()?.Acquire(ev.Player, ev.Item);
         private static void PickedUpArmor(PlayerPickedUpArmorEventArgs ev) => ev.Item.GetItemsCustom()?.Acquire(ev.Player, ev.Item);
         private static void Used(PlayerUsedItemEventArgs ev) => ev.Item.GetItemsCustom()?.Use(ev.Player, ev.Item);

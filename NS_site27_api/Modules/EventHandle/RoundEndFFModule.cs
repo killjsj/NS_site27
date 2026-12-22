@@ -1,4 +1,4 @@
-using Exiled.API.Features;
+using LabApi.Features.Wrappers;
 using LabApi.Events.Arguments.ServerEvents;
 using NS_site27_api.Core;
 using NS_site27_api.Core.UI;

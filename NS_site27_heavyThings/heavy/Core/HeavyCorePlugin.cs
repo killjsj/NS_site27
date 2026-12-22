@@ -1,3 +1,4 @@
+using NS_site27_api.Core;
 using MEC;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -5,17 +6,9 @@ using System.Linq;
 
 namespace NS_site27_heavy.Core
 {
-    public interface IModule
-    {
-        string ModuleName { get; }
-        bool IsEnabled { get; }
-        void OnEnable();
-        void OnDisable();
-        void OnReloadConfig();
-    }
-
     public static class HeavyCorePlugin
     {
+        public static ModuleConfigStore Configs { get; } = new();
         public static Plugin Instance { get; internal set; }
         public static HarmonyLib.Harmony Harmony { get; internal set; }
         public static List<IModule> Modules { get; } = new List<IModule>();
@@ -50,26 +43,9 @@ namespace NS_site27_heavy.Core
             GameServices.Reset();
         }
     }
-    public class NullModuleConfig : ModuleConfigBase
+    public abstract class HeavyModule<T> : ModuleBase<T> where T : ModuleConfigBase, new()
     {
-
-    }
-    public abstract class ModuleBase<T> : IModule where T : ModuleConfigBase, new()
-    {
-        public abstract string ModuleName { get; }
-        public virtual bool IsEnabled => Config.IsEnabled;
-        public abstract void OnEnable();
-        public abstract void OnDisable();
-
-        public virtual void OnReloadConfig()
-        {
-
-        }
-        public T Config => GetConfig();
-        public T GetConfig()
-        {
-            return ModuleConfigManager.Get<T>(ModuleName);
-        }
+        public override T GetConfig() => HeavyCorePlugin.Configs.Get<T>(ModuleName);
     }
 
     public class PluginConfig
@@ -77,18 +53,5 @@ namespace NS_site27_heavy.Core
         [Description("插件是否启用")]
         public bool IsEnabled { get; set; } = true;
         public bool Debug { get; set; }
-
-        [Description("数据库连接地址")]
-        public string IpAddress { get; set; } = "127.0.0.1";
-        [Description("数据库端口")]
-        public uint Port { get; set; } = 3306;
-        [Description("数据库用户名")]
-        public string Username { get; set; } = "root";
-        [Description("数据库密码")]
-        public string Password { get; set; } = "";
-        [Description("数据库库名")]
-        public string Database { get; set; } = "scp_site27";
-        [Description("是否启用数据库")]
-        public bool IsEnableDatabase { get; set; } = true;
     }
 }

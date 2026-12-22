@@ -12,6 +12,7 @@ using NS_site27_api.Core.UI;
 using NS_site27_api.Extensions;
 using NS_site27_heavy.Modules.Abilities;
 using NS_site27_heavy.Core;
+using IModule = NS_site27_api.Core.IModule;
 using PlayerRoles.FirstPersonControl;
 using System;
 using System.Collections.Generic;
@@ -323,8 +324,8 @@ namespace NS_site27_heavy.heavy.Module.dage
         public yx() : base()
         {
             DefaultAudioManager.Instance.RegisterAudio("dage",
-                () => File.OpenRead(Path.Combine(ModuleConfigManager.ConfigDir, "dage.wav")));
-            audioLength = GetAudioDuration(Path.Combine(ModuleConfigManager.ConfigDir, "dage.wav"));
+                () => File.OpenRead(Path.Combine(HeavyCorePlugin.Configs.ConfigDir, "dage.wav")));
+            audioLength = GetAudioDuration(Path.Combine(HeavyCorePlugin.Configs.ConfigDir, "dage.wav"));
             Log.Info($"len:{audioLength}");
         }
     }

@@ -3,7 +3,6 @@ using LabApi.Features.Wrappers;
 using MEC;
 using Mirror;
 using NetworkManagerUtils.Dummies;
-using NS_site27_api.Modules.ExiledThings;
 using PlayerRoles;
 using PlayerRoles.FirstPersonControl.Thirdperson.Subcontrollers.Wearables;
 using System.Collections.Generic;
@@ -17,12 +16,11 @@ namespace NS_site27_heavy.Core
         private static readonly HashSet<Player> Dummies = new();
         private static readonly Dictionary<Door, CoroutineHandle> Locks = new();
 
-        public static Player SpawnDummy(string name, RoleTypeId role, bool ignored, Vector3? position = null)
+        public static Player SpawnDummy(string name, RoleTypeId role, Vector3? position = null)
         {
             var hub = DummyUtils.SpawnDummy(name);
             var player = Player.Get(hub);
             Dummies.Add(player);
-            if (ignored) Round_IgnoredPlayer.IgnoredPlayers.Add(hub);
             hub.serverRoles.NetworkHideFromPlayerList = true;
             player.SetRole(role);
             if (position.HasValue) player.Position = position.Value;
@@ -32,7 +30,6 @@ namespace NS_site27_heavy.Core
         public static void DestroyDummy(Player player)
         {
             if (player == null || !Dummies.Remove(player)) return;
-            Round_IgnoredPlayer.IgnoredPlayers.Remove(player.ReferenceHub);
             if (!player.IsDestroyed) NetworkServer.Destroy(player.GameObject);
         }
 

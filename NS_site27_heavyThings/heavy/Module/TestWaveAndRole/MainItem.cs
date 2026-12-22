@@ -1,7 +1,7 @@
 ﻿using Player = LabApi.Features.Wrappers.Player;
 using LabApi.Events.Handlers;
 using LabApi.Events.Arguments.PlayerEvents;
-using NS_site27_api.Modules.CustomRolePlus;
+using NS_site27_heavy.Modules.CustomContent;
 using PlayerStatsSystem;
 
 namespace NS_site27_heavy.heavy.Module.TestWaveAndRole

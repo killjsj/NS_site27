@@ -229,7 +229,6 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="heavy\Core\Configs\ModuleConfigManager.cs" />
     <Compile Include="heavy\Core\HeavyCorePlugin.cs" />
     <Compile Include="heavy\Module\Abilities\AbilityBase.cs" />
     <Compile Include="heavy\Module\Abilities\ItemAbilities.cs" />
@@ -252,10 +251,8 @@
     <Compile Include="heavy\Module\dage\MicroHidAimPatch.cs" />
     <Compile Include="heavy\Module\Testing\FakeNuke.cs" />
     <Compile Include="heavy\Module\Testing\nukePanelOverride.cs" />
-    <Compile Include="heavy\Module\Testing\BotZombie.cs" />
     <Compile Include="heavy\Module\Testing\DummySwap.cs" />
     <Compile Include="heavy\Module\Testing\S049Role.cs" />
-    <Compile Include="heavy\Module\Testing\PlayerFollower.cs" />
     <Compile Include="heavy\Module\Testing\test_Fake079Ind.cs" />
     <Compile Include="heavy\Module\Testing\test_modelAddition.cs" />
     <Compile Include="heavy\Module\AirDropTestAnimWave\MainRole.cs" />

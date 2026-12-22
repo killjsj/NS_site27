@@ -63,7 +63,7 @@ namespace NS_site27_api.Core
 
         }
         public T Config => GetConfig();
-        public T GetConfig()
+        public virtual T GetConfig()
         {
             return ModuleConfigManager.Get<T>(ModuleName);
         }

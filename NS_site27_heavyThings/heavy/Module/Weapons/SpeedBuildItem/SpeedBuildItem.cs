@@ -9,7 +9,7 @@ using Footprinting;
 using InventorySystem.Items.Firearms.Modules;
 using MapGeneration.StaticHelpers;
 using Mirror;
-using NS_site27_api.Modules.CustomRolePlus;
+using NS_site27_heavy.Modules.CustomContent;
 using NS_site27_api.Modules.SettingManagement;
 using PlayerRoles;
 using PlayerRoles.FirstPersonControl;
@@ -24,7 +24,7 @@ using Object = UnityEngine.Object;
 using SettingBase = NS_site27_api.Modules.SettingManagement.SettingBase;
 namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
 {
-    public class SpeedBuilditem : Core.ModuleBase<SBIConfig>
+    public class SpeedBuilditem : Core.HeavyModule<SBIConfig>
     {
 
         public static uint SpeedBuildItemID = 5096;
@@ -441,7 +441,7 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
         }
     }
 
-    public class SBIConfig : Core.ModuleConfigBase
+    public class SBIConfig : NS_site27_api.Core.ModuleConfigBase
     {
     }
 }

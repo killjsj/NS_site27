@@ -23,6 +23,15 @@ namespace NS_site27_api.Core
 
     public static class ModuleConfigManager
     {
+        private static readonly ModuleConfigStore Store = new();
+        public static string ConfigDir => Store.ConfigDir;
+        public static void Initialize(Plugin plugin) => Store.Initialize(plugin);
+        public static void ClearCache() => Store.ClearCache();
+        public static T Get<T>(string moduleName) where T : ModuleConfigBase, new() => Store.Get<T>(moduleName);
+    }
+
+    public sealed class ModuleConfigStore
+    {
         private static readonly IDeserializer Deserializer = new DeserializerBuilder()
             .WithNamingConvention(UnderscoredNamingConvention.Instance)
                         .IncludeNonPublicProperties()
@@ -33,11 +42,12 @@ namespace NS_site27_api.Core
             .ConfigureDefaultValuesHandling(DefaultValuesHandling.OmitDefaults)
             .Build();
 
-        private static readonly Dictionary<string, object> ConfigCache = new();
-        public static string ConfigDir;
+        private readonly Dictionary<string, object> ConfigCache = new();
+        public string ConfigDir { get; private set; }
 
-        public static void Initialize(Plugin plugin)
+        public void Initialize(LabApi.Loader.Features.Plugins.Plugin plugin)
         {
+            ClearCache();
             ConfigDir = Path.Combine(ConfigurationLoader.GetConfigDirectory(plugin).FullName, "ModulesConfig", ServerStatic.ServerPort.ToString());
             if (!Directory.Exists(ConfigDir))
             {
@@ -45,11 +55,11 @@ namespace NS_site27_api.Core
             }
         }
 
-        public static void ClearCache()
+        public void ClearCache()
         {
             ConfigCache.Clear();
         }
-        public static T Get<T>(string moduleName) where T : ModuleConfigBase, new()
+        public T Get<T>(string moduleName) where T : ModuleConfigBase, new()
         {
             if (ConfigCache.TryGetValue(moduleName, out object cached))
             {
@@ -71,6 +81,9 @@ namespace NS_site27_api.Core
                 catch (Exception ex)
                 {
                     Logger.Warn($"Failed to load config for {moduleName}, using defaults: {ex.Message}");
+                    var fallback = new T { ModuleName = moduleName };
+                    ConfigCache[moduleName] = fallback;
+                    return fallback;
                 }
             }
 

@@ -20,6 +20,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
 {
     public class AirMainWave : SpecialWave, ICountedWave, IAnimWave, INeedInitWave, ITiming
     {
+        public override PlayerRoles.RoleTypeId SpawnRole => S049Role.r?.Role ?? PlayerRoles.RoleTypeId.Scp049;
         public override string WaveName => "air-test";
 
         public int TotalCount => 3;
@@ -265,7 +266,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
                         {
                             if (dummy == null)
                             {
-                                dummy = GameServices.SpawnDummy("anim", PlayerRoles.RoleTypeId.Tutorial, true);
+                                dummy = GameServices.SpawnDummy("anim", PlayerRoles.RoleTypeId.Tutorial);
                             }
                             if (dummy?.RoleBase is IFpcRole fpcRole)
                             {

@@ -46,7 +46,7 @@ namespace NS_site27_heavy.heavy.Module.Testing
                                 }
                                 if (!f)
                                 {
-                                    h = GameServices.SpawnDummy("", RoleTypeId.Scp079, true, Vector3.zero).ReferenceHub;
+                                    h = GameServices.SpawnDummy("", RoleTypeId.Scp079, Vector3.zero).ReferenceHub;
                                     _ = Timing.CallDelayed(0.3f, () =>
                                     {
                                         writer.WriteReferenceHub(h);

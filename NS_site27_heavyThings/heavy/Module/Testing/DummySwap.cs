@@ -4,6 +4,7 @@ using LabApi.Events.Handlers;
 using MEC;
 using NS_site27_api.Extensions;
 using NS_site27_heavy.Core;
+using IModule = NS_site27_api.Core.IModule;
 using PlayerRoles.Spectating;
 using System;
 using System.Collections.Generic;
@@ -31,7 +32,7 @@ namespace NS_site27_heavy.heavy.Module.Testing
             {
                 return ds;
             }
-            var np = GameServices.SpawnDummy($"dummy of {master.Nickname}", master.Role, true, master.Position);
+            var np = GameServices.SpawnDummy($"dummy of {master.Nickname}", master.Role, master.Position);
             _ = Timing.CallDelayed(0.5f, () =>
             {
                 _ = LabApi.Features.Wrappers.Player.Get(np.ReferenceHub).TryLookDirection(master.Camera.forward);

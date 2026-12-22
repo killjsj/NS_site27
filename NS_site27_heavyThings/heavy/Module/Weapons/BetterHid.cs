@@ -12,7 +12,7 @@ using Interactables.Interobjects.DoorUtils;
 using MEC;
 using NAudio.Wave;
 using NS_site27_api.Core;
-using NS_site27_api.Modules.CustomRolePlus;
+using NS_site27_heavy.Modules.CustomContent;
 using NS_site27_api.Modules.SettingManagement;
 using PlayerRoles;
 using PlayerStatsSystem;
@@ -37,7 +37,7 @@ namespace NS_site27_heavy.heavy.Module.Weapons
         private void RegisterBHIDAudio(string id, string file)
         {
             string path = Path.Combine(
-                NS_site27_heavy.Core.ModuleConfigManager.ConfigDir,
+                NS_site27_heavy.Core.HeavyCorePlugin.Configs.ConfigDir,
                 file
             );
 

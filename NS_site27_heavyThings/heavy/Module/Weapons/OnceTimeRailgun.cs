@@ -15,7 +15,7 @@ using InventorySystem.Items.ThrowableProjectiles;
 using MEC;
 using Mirror;
 using NorthwoodLib.Pools;
-using NS_site27_api.Modules.CustomRolePlus;
+using NS_site27_heavy.Modules.CustomContent;
 using PlayerRoles;
 using PlayerRoles.FirstPersonControl;
 using PlayerStatsSystem;

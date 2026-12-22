@@ -20,6 +20,7 @@ namespace NS_site27_heavy.heavy.SpecialWaveManager
         public override Faction TargetFaction => Faction.Unclassified;
         public override IWaveConfig Configuration => this;
 
+        public abstract RoleTypeId SpawnRole { get; }
         public abstract string WaveName { get; }
         public virtual l WaveLev => l.m;
         public virtual int WaveWei => 1;

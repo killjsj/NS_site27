@@ -21,7 +21,7 @@ using Utils.NonAllocLINQ;
 #if false
 namespace NS_site27_heavy.heavy.Module.Testing
 {
-    internal class FakeNuke : Core.ModuleBase<Core.NullModuleConfig>
+    internal class FakeNuke : Core.HeavyModule<NS_site27_api.Core.NullModuleConfig>
     {
         public static FakeNuke Instance;
         public int SessionId = 0;

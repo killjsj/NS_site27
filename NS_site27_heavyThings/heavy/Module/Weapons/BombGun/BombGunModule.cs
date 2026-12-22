@@ -10,13 +10,13 @@ using UnityEngine;
 
 namespace NS_site27_heavy.Modules.Weapons.BombGun
 {
-    public class BombGunConfig : ModuleConfigBase
+    public class BombGunConfig : NS_site27_api.Core.ModuleConfigBase
     {
         public int MaxBombs { get; set; } = 100;
         public float ShootForce { get; set; } = 25f;
     }
 
-    public class BombGunModule : ModuleBase<BombGunConfig>
+    public class BombGunModule : HeavyModule<BombGunConfig>
     {
         public override string ModuleName => "BombGun";
         public static HashSet<ushort> BombGunSerials = new();

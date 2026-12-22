@@ -3,11 +3,12 @@ using LabApi.Events.Handlers;
 using CommandSystem;
 using HarmonyLib;
 using NS_site27_heavy.Core;
+using IModule = NS_site27_api.Core.IModule;
 using NS_site27_heavy.heavy.SpecialWaveManager;
 using System;
 using System.Linq;
 using System.Reflection;
-using NS_site27_api.Modules.CustomRolePlus;
+using NS_site27_heavy.Modules.CustomContent;
 using LabApi.Loader.Features.Plugins.Enums;
 
 namespace NS_site27_heavy
@@ -31,7 +32,7 @@ namespace NS_site27_heavy
 
             try
             {
-                ModuleConfigManager.Initialize(this);
+                HeavyCorePlugin.Configs.Initialize(this);
                 HeavyCorePlugin.Harmony = new Harmony("NS_site27.plugin.heavy");
                 HeavyCorePlugin.Harmony.PatchAll(typeof(Plugin).Assembly);
                 DiscoverAndLoadModules();
@@ -69,14 +70,15 @@ namespace NS_site27_heavy
 
             Log.Info("NS_site27 plugin heavy disabled.");
             Instance = null;
-            ModuleConfigManager.ClearCache();
+            HeavyCorePlugin.Configs.ClearCache();
         }
 
         public static void DiscoverAndLoadModules()
         {
             var assembly = typeof(Plugin).Assembly;
             var moduleTypes = assembly.GetTypes()
-                .Where(t => !t.IsAbstract && !t.IsInterface && typeof(IModule).IsAssignableFrom(t))
+                .Where(t => !t.IsAbstract && !t.IsInterface && typeof(IModule).IsAssignableFrom(t)
+                    && !typeof(NS_site27_api.Core.UI.DisplayKit.DisplayLayer).IsAssignableFrom(t))
                 .ToList();
 
             foreach (var type in moduleTypes)
@@ -127,7 +129,7 @@ namespace NS_site27_heavy
             {
                 return false;
             }
-            ModuleConfigManager.ClearCache();
+            HeavyCorePlugin.Configs.ClearCache();
 
             foreach (var module in HeavyCorePlugin.Modules)
             {

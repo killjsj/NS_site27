@@ -4,7 +4,7 @@ using LabApi.Events.Arguments.PlayerEvents;
 using AdminToys;
 using InventorySystem.Items;
 using MEC;
-using NS_site27_api.Modules.CustomRolePlus;
+using NS_site27_heavy.Modules.CustomContent;
 using NS_site27_heavy.heavy.Module.testing;
 using PlayerRoles.PlayableScps.Scp1507;
 using ProjectMER.Features.Objects;

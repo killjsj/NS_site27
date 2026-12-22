@@ -1,6 +1,6 @@
 # Heavy 的 LabAPI 部署与验证
 
-目标版本为 Northwood.LabAPI 1.1.7。Heavy 依赖同一解决方案的 NS_site27_api，由主插件提供设置菜单、DisplayKit 和导航服务。先在测试服验证，避免与旧版 Heavy 同时加载。
+目标版本为 Northwood.LabAPI 1.1.7。Heavy 依赖同一解决方案的 NS_site27_api，由主插件提供设置菜单、DisplayKit 和导航服务。Heavy 和 NS_site27_api 共用模块基类和配置读取代码，各自保留配置目录与缓存。请用同一提交构建并同时更新两个 DLL。先在测试服验证，避免与旧版 Heavy 同时加载。
 
 ## 构建
 
@@ -39,6 +39,7 @@ Windows 构建成功后，如果 LabApiRoot 下已有 plugins\global，构建事
 3. 对存活的测试玩家执行 s27_give item 411 42。丢弃后由第二名玩家拾取，确认技能随物品转移，普通硬币不触发该技能。
 4. 在有等待复活玩家的回合中分别执行 s27_forcewave test 和 s27_forcewave air-test。检查动画、角色分配和重力恢复。
 5. 检查决斗双方能互相造成伤害，旁观玩家不受影响。检查炮塔弹药与血量显示。当前炮塔标签统一显示绿色，弹药耗尽时显示黄色。
-6. 第二回合和插件重载后重复测试，确认没有重复按键响应、残留假人或重复波次。
+6. 启用 NS_site27_api 的 Scp049ControlModule 后执行 `s27_give role 37193221 42`。确认 b049 能用鼠标右键召唤僵尸、中键指挥僵尸，或在客户端控制台执行 `.049spawn` 和 `.049command`。按键以主插件配置为准。Heavy 已移除 BotZombie 命令。换角色后检查僵尸回收。
+7. 第二回合和插件重载后重复测试，确认没有重复按键响应、残留假人或重复波次。
 
 在仓库根目录运行 python NS_site27_heavyThings/verify_labapi.py 可离线检查编译清单、旧依赖、共享包版本及事件配对。此检查不编译 C#，也不加载游戏 DLL。

@@ -20,7 +20,7 @@ using PlayerHandlers = LabApi.Events.Handlers.PlayerEvents;
 
 namespace NS_site27_heavy.Modules.Duel
 {
-    public class DuelConfig : ModuleConfigBase
+    public class DuelConfig : NS_site27_api.Core.ModuleConfigBase
     {
         public int RequestTimeoutSeconds { get; set; } = 30;
         public string WinnerBadgeFormat { get; set; } = "{winner}的猫娘喵";
@@ -272,7 +272,7 @@ namespace NS_site27_heavy.Modules.Duel
         }
     }
 
-    public class DuelModule : ModuleBase<DuelConfig>
+    public class DuelModule : HeavyModule<DuelConfig>
     {
         public override string ModuleName => "Duel";
         public override void OnEnable()

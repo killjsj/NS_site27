@@ -156,7 +156,7 @@ namespace NS_site27_heavy.Modules.Duel
             var badge = DuelBadgeGen(winner);
             Bc(winner, $"<size=27>赢了{loser.DisplayName}!对方将获得称号{badge}</size>", 10);
             Bc(loser, $"<size=27>输了{winner.DisplayName}!获得称号{badge}</size>", 10);
-            LabApi.Features.Wrappers.Cassie.Message("pitch_0.2 " + winner.DisplayName + " 击败了 " + loser.DisplayName, "");
+            LabApi.Features.Wrappers.Announcer.Message("pitch_0.2 " + winner.DisplayName + " 击败了 " + loser.DisplayName, "");
             PlayerBadges[loser.UserId] = DuelBadgeGen(winner, false);
             ActiveBattle = new CurrentBattle(); IsBattling = TempFlag = false;
             try { winner.ClearItems(); loser.ClearItems(); } catch { }
@@ -226,7 +226,7 @@ namespace NS_site27_heavy.Modules.Duel
             {
                 Player loser = ev.Player, winner = loser == ActiveBattle.From ? ActiveBattle.To : ActiveBattle.From;
                 var badge = DuelBadgeGen(winner);
-                LabApi.Features.Wrappers.Cassie.Message("pitch_0.2 " + loser.DisplayName + " 逃跑了", "");
+                LabApi.Features.Wrappers.Announcer.Message("pitch_0.2 " + loser.DisplayName + " 逃跑了", "");
                 Bc(winner, $"<size=27>赢了{loser.DisplayName}!对方将获得称号{badge}</size>", 10);
                 PlayerBadges[loser.UserId] = DuelBadgeGen(winner, false);
                 ActiveBattle = new CurrentBattle(); IsBattling = TempFlag = false;
@@ -388,7 +388,7 @@ namespace NS_site27_heavy.Modules.Duel
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
             var player = Player.Get(sender);
-            if (player == null || player.ReferenceHub.serverRoles.KickPower < 4) { response = "权限不足"; return false; }
+            if (player == null || new RemoteAdmin.PlayerCommandSender(player.ReferenceHub).KickPower < 4) { response = "权限不足"; return false; }
 
             var list = RAUtils.ProcessPlayerIdOrNamesList(arguments, 0, out _);
             if (list == null || list.Count == 0) { response = "目标无效"; return false; }

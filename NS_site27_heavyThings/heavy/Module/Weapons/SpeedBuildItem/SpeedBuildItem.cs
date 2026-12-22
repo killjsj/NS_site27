@@ -12,6 +12,7 @@ using Mirror;
 using NS_site27_heavy.Modules.CustomContent;
 using NS_site27_api.Modules.SettingManagement;
 using PlayerRoles;
+using LabApi.Features.Extensions;
 using PlayerRoles.FirstPersonControl;
 using PlayerStatsSystem;
 using System.Collections;
@@ -292,7 +293,7 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
         {
             Primitive p = Primitive.Create(networkSpawn: false);
             p.Position = pos;
-            p.Base.NetworkPrimitiveType = PrimitiveType.Cube;
+            p.Base.NetworkPrimitiveType = AdminToys.PrimitiveToyType.Cube;
             p.Rotation = rot;
             p.Scale = new Vector3(2.3f, 2.3f, 0.3f);
             p.Color = Color.gray;
@@ -301,7 +302,7 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
 
             Primitive i = Primitive.Create(networkSpawn: false);
             i.Position = pos;
-            i.Base.NetworkPrimitiveType = PrimitiveType.Sphere;
+            i.Base.NetworkPrimitiveType = AdminToys.PrimitiveToyType.Sphere;
             i.Rotation = rot;
             i.Scale = new Vector3(5, 5, 5);
             i.Color = Color.red;

@@ -4,6 +4,7 @@
   <PropertyGroup>
     <ScpManagedDir Condition="'$(ScpManagedDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\SCP Secret Laboratory Dedicated Server\SCPSL_Data\Managed</ScpManagedDir>
     <LabApiRoot Condition="'$(LabApiRoot)' == ''">$(APPDATA)\SCP Secret Laboratory\LabAPI</LabApiRoot>
+    <MerPath Condition="'$(MerPath)' == ''">$(LabApiRoot)\plugins\global\MER.dll</MerPath>
     <AudioManagerPath Condition="'$(AudioManagerPath)' == '' And Exists('$(LabApiRoot)\dependencies\global\AudioManagerAPI.dll')">$(LabApiRoot)\dependencies\global\AudioManagerAPI.dll</AudioManagerPath>
     <AudioManagerPath Condition="'$(AudioManagerPath)' == ''">$(LabApiRoot)\plugins\global\AudioManagerAPI.dll</AudioManagerPath>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -80,7 +81,7 @@
     <Reference Include="com.gator-dragon-games.jigglephysics">
       <HintPath>$(ScpManagedDir)\com.gator-dragon-games.jigglephysics.dll</HintPath>
     </Reference>
-    <Reference Include="CommandSystem.Core, Version=0.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+    <Reference Include="CommandSystem.Core">
       <HintPath>$(ScpManagedDir)\CommandSystem.Core.dll</HintPath>
     </Reference>
     <Reference Include="CustomPasses">
@@ -98,7 +99,7 @@
     <Reference Include="Facepunch.Steamworks.Win64">
       <HintPath>$(ScpManagedDir)\Facepunch.Steamworks.Win64.dll</HintPath>
     </Reference>
-    <Reference Include="LabApi, Version=1.1.7.0, Culture=neutral, processorArchitecture=AMD64">
+    <Reference Include="LabApi">
       <SpecificVersion>False</SpecificVersion>
       <HintPath>$(ScpManagedDir)\LabApi.dll</HintPath>
     </Reference>
@@ -139,15 +140,15 @@
     <Reference Include="Northwood.SCPSL">
       <HintPath>$(ScpManagedDir)\Northwood.SCPSL.dll</HintPath>
     </Reference>
-    <Reference Include="NorthwoodLib, Version=1.4.0.0, Culture=neutral, processorArchitecture=MSIL">
+    <Reference Include="NorthwoodLib">
       <HintPath>$(ScpManagedDir)\NorthwoodLib.dll</HintPath>
     </Reference>
     <Reference Include="Pooling">
       <HintPath>$(ScpManagedDir)\Pooling.dll</HintPath>
     </Reference>
-    <Reference Include="ProjectMER, Version=1.0.0.0, Culture=neutral, processorArchitecture=AMD64">
+    <Reference Include="MER">
       <SpecificVersion>False</SpecificVersion>
-      <HintPath>..\NS_site27_api\deps\ProjectMER.dll</HintPath>
+      <HintPath>$(MerPath)</HintPath>
     </Reference>
     <Reference Include="System" />
     <Reference Include="System.Buffers, Version=4.0.5.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">

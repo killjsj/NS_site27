@@ -309,7 +309,7 @@ namespace NS_site27_heavy.heavy.Module.dage
                 segment.transform.SetParent(transform, false);
             }
 
-            segment.NetworkPrimitiveType = PrimitiveType.Cube;
+            segment.NetworkPrimitiveType = AdminToys.PrimitiveToyType.Cube;
             segment.NetworkMaterialColor = Color;
             segment.NetworkPrimitiveFlags = PrimitiveFlags.Visible | (Collidable ? PrimitiveFlags.Collidable : PrimitiveFlags.None);
             segment.NetworkMovementSmoothing = Smoothing;

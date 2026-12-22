@@ -7,6 +7,7 @@ using CommandSystem;
 using Decals;
 using DrawableLine;
 using InventorySystem.Items;
+using InventorySystem.Items.Identifiers;
 using InventorySystem.Items.Autosync;
 using InventorySystem.Items.Firearms.Modules;
 using InventorySystem.Items.Firearms.Modules.Misc;
@@ -14,8 +15,8 @@ using MapGeneration.StaticHelpers;
 using Mirror;
 using NS_site27_heavy.Modules.CustomContent;
 using PlayerRoles;
-using ProjectMER.Features.Objects;
-using ProjectMER.Features.Serializable.Schematics;
+using MER.Features.Objects;
+using MER.Features.Serializable.Schematics;
 using RelativePositioning;
 using System;
 using System.Collections.Generic;
@@ -560,9 +561,9 @@ namespace Next_generationSite_27.UnionP.Turret
                 }
                 Owner = Player.Get(list[0]);
             }
-            if (runner.ReferenceHub.serverRoles.KickPower < 12)
+            if (new RemoteAdmin.PlayerCommandSender(runner.ReferenceHub).KickPower < 12)
             {
-                response = "你没权 （pass_player.ReferenceHub.serverRoles.KickPower < 12）";
+                response = "权限不足";
                 return false;
             }
             _ = Turret.Create(Owner.Camera.position, Vector3.right, Owner);

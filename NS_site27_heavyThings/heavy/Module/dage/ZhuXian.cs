@@ -5,8 +5,8 @@ using AdminToys;
 using MEC;
 using NS_site27_heavy.heavy.Module.FpcSpoofing;
 using PlayerRoles.FirstPersonControl;
-using ProjectMER.Features.Objects;
-using ProjectMER.Features.Serializable.Schematics;
+using MER.Features.Objects;
+using MER.Features.Serializable.Schematics;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -172,7 +172,7 @@ namespace NS_site27_heavy.heavy.Module.dage
                             fpc.FpcModule.Motor.GravityController.Gravity = FpcGravityController.DefaultGravity;
                         }
                     }
-                    LabApi.Features.Wrappers.Cassie.Message("", $"{c}个玩家 被暂时封号,共10年");
+                    LabApi.Features.Wrappers.Announcer.Message("", $"{c}个玩家 被暂时封号,共10年");
                 }
             }
             else

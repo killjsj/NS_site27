@@ -8,8 +8,8 @@ using PlayerRoles.FirstPersonControl;
 using PlayerRoles.PlayableScps;
 using PlayerRoles.PlayableScps.Scp049.Zombies;
 using PlayerRoles.Subroutines;
-using ProjectMER.Features.Objects;
-using ProjectMER.Features.Serializable.Schematics;
+using MER.Features.Objects;
+using MER.Features.Serializable.Schematics;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -55,7 +55,7 @@ namespace Next_generationSite_27.UnionP
                 {
                     case "rot":
                         {
-                            var n = Room.Get(MapGeneration.RoomName.HczNuke).FirstOrDefault();
+                            var n = Room.Get(MapGeneration.RoomName.HczWarhead).FirstOrDefault();
                             if (n != null)
                             {
                                 item.CachedTransform.position = n.Transform.position;
@@ -112,7 +112,7 @@ namespace Next_generationSite_27.UnionP
 
                     panel.surfaceText.Network_textFormat= message;
                     panel.hczText.Network_textFormat = message;
-                    response += $" hcz:{hczText.CachedTransform.position},room:{Room.Get(MapGeneration.RoomName.HczNuke).FirstOrDefault()}";
+                    response += $" hcz:{hczText.CachedTransform.position},room:{Room.Get(MapGeneration.RoomName.HczWarhead).FirstOrDefault()}";
                 }
                 else
                 {

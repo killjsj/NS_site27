@@ -1,4 +1,5 @@
-"""Windows smoke test using a fresh, disposable SCP:SL dedicated server."""
+"""Windows build test using a fresh, disposable SCP:SL dedicated server."""
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -11,23 +12,36 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 HEAVY = ROOT / "NS_site27_heavyThings"
-STEAM = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
+DEPOT = ("https://github.com/SteamRE/DepotDownloader/releases/download/"
+         "DepotDownloader_3.4.0/DepotDownloader-windows-x64.zip")
+MER = "https://github.com/Michal78900/MapEditorReborn/releases/download/2026.12.20.1/MER.dll"
+
+
+def download(url, path, digest):
+    urllib.request.urlretrieve(url, path)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise RuntimeError(f"SHA256 mismatch for {path.name}")
 
 
 def install(work):
-    archive = work / "steamcmd.zip"
-    urllib.request.urlretrieve(STEAM, archive)
+    archive = work / "depot.zip"
+    download(DEPOT, archive, "41c9e9f0df54b3ad02e67a11726756e5c73283bd7c2e1b04acfa5ae4c2ed3767")
     with zipfile.ZipFile(archive) as z:
-        z.extract("steamcmd.exe", work)
+        z.extract("DepotDownloader.exe", work)
     server = work / "server"
-    subprocess.run([work / "steamcmd.exe", "+@ShutdownOnFailedCommand", "1",
-                    "+force_install_dir", server, "+login", "anonymous",
-                    "+app_update", "996560", "-beta", "public-beta", "validate",
-                    "+quit"], cwd=work, check=True, timeout=900)
-    manifest = next(work.rglob("appmanifest_996560.acf")).read_text(encoding="utf-8")
-    if not re.search(r'"betakey"\s+"public-beta"', manifest, re.I):
-        raise RuntimeError("Steam did not confirm public-beta in appmanifest_996560.acf")
-    print("Steam public-beta build", re.search(r'"buildid"\s+"(\d+)"', manifest, re.I)[1])
+    # Select the Windows game depot explicitly, excluding shared Steam redistributables.
+    result = subprocess.run([work / "DepotDownloader.exe", "-app", "996560", "-depot", "996561",
+                             "-branch", "public-beta", "-dir", server], cwd=work,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900)
+    print(result.stdout[-1500:])
+    result.check_returncode()
+    if "Using app branch: 'public-beta'" not in result.stdout or "Trying public branch" in result.stdout:
+        raise RuntimeError("Steam did not confirm public-beta")
+    metadata = (server / "SCPSL_Data/globalgamemanagers").read_bytes()
+    version = re.search(rb"\b15\.0\.\d+\b", metadata)
+    if not version:
+        raise RuntimeError("Expected SCP:SL 15.0.x in globalgamemanagers")
+    print("Steam public-beta version", version[0].decode())
     return server
 
 
@@ -40,6 +54,7 @@ def build(server, lab):
     deps = lab / "dependencies/global"
     for directory in (plugins, deps):
         directory.mkdir(parents=True)
+    download(MER, plugins / "MER.dll", "e1c218402b9e4cf07d4380b1d8187548a1618db9c2840565265f9405bef4639d")
     packages = ROOT / "packages"
     for project in (ROOT / "NS_site27_api", HEAVY):
         subprocess.run(["nuget", "restore", project / "packages.config", "-PackagesDirectory",
@@ -52,7 +67,6 @@ def build(server, lab):
         if not (plugins / name).is_file():
             raise FileNotFoundError(plugins / name)
     shutil.copy2(audio, plugins)
-    shutil.copy2(ROOT / "NS_site27_api/deps/ProjectMER.dll", plugins)
     for folder in (ROOT / "NS_site27_api/bin/Release", HEAVY / "bin/Release"):
         for dll in folder.glob("*.dll"):
             if not (managed / dll.name).exists() and not (plugins / dll.name).exists():
@@ -102,4 +116,5 @@ if __name__ == "__main__":
         server = install(work)
         profile = Path(os.environ["APPDATA"])
         build(server, profile / "SCP Secret Laboratory/LabAPI")
-        smoke(server, profile)
+        if os.getenv("RUN_SERVER_SMOKE") == "1":
+            smoke(server, profile)

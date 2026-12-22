@@ -43,11 +43,7 @@ namespace NS_site27_heavy.Core
             }
             if (WearableSync.TryGetData(master.ReferenceHub, out WearableSyncMessage data))
             {
-                WearableSync.PayloadWriter.Reset();
-                if (data.Payload != null) WearableSync.PayloadWriter.WriteBytes(data.Payload, 0, data.Payload.Length);
-                var message = new WearableSyncMessage(dummy.ReferenceHub, data.Flags, WearableSync.PayloadWriter);
-                WearableSync.UpdateDatabaseEntry(message);
-                NetworkServer.SendToAll(message);
+                WearableSync.OverrideWearables(dummy.ReferenceHub, data.Flags);
             }
         }
 

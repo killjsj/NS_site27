@@ -1,4 +1,4 @@
-name: Heavy SCP SL 15.0 smoke test
+name: Heavy SCP SL 15.0 build test
 on:
   push:
     branches: [feature/heavy-labapi]

@@ -7,8 +7,8 @@ using MEC;
 using NS_site27_heavy.Modules.CustomContent;
 using NS_site27_heavy.heavy.Module.testing;
 using PlayerRoles.PlayableScps.Scp1507;
-using ProjectMER.Features.Objects;
-using ProjectMER.Features.Serializable.Schematics;
+using MER.Features.Objects;
+using MER.Features.Serializable.Schematics;
 using System.Collections.Generic;
 using UnityEngine;
 

@@ -70,14 +70,14 @@
     <Reference Include="astronomy">
       <HintPath>$(ScpManagedDir)\astronomy.dll</HintPath>
     </Reference>
-    <Reference Include="AudioManagerAPI, Version=2.3.6.0, Culture=neutral, processorArchitecture=MSIL">
+    <Reference Include="AudioManagerAPI">
       <SpecificVersion>False</SpecificVersion>
       <HintPath>$(AudioManagerPath)</HintPath>
     </Reference>
     <Reference Include="BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938, processorArchitecture=MSIL">
       <HintPath>..\packages\BouncyCastle.Cryptography.2.7.0\lib\net461\BouncyCastle.Cryptography.dll</HintPath>
     </Reference>
-    <Reference Include="CommandSystem.Core, Version=0.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+    <Reference Include="CommandSystem.Core">
       <HintPath>$(ScpManagedDir)\CommandSystem.Core.dll</HintPath>
     </Reference>
     <Reference Include="CustomPasses, Version=0.0.0.0, Culture=neutral, processorArchitecture=MSIL">
@@ -105,7 +105,7 @@
     <Reference Include="K4os.Hash.xxHash, Version=1.0.8.0, Culture=neutral, PublicKeyToken=32cd54395057cec3, processorArchitecture=MSIL">
       <HintPath>..\packages\K4os.Hash.xxHash.1.0.8\lib\net462\K4os.Hash.xxHash.dll</HintPath>
     </Reference>
-    <Reference Include="LabApi, Version=1.1.7.0, Culture=neutral, processorArchitecture=AMD64">
+    <Reference Include="LabApi">
       <SpecificVersion>False</SpecificVersion>
       <HintPath>$(ScpManagedDir)\LabApi.dll</HintPath>
     </Reference>
@@ -166,7 +166,7 @@
     <Reference Include="Northwood.Versioning">
       <HintPath>$(ScpManagedDir)\Northwood.Versioning.dll</HintPath>
     </Reference>
-    <Reference Include="NorthwoodLib, Version=1.4.0.0, Culture=neutral, processorArchitecture=MSIL">
+    <Reference Include="NorthwoodLib">
       <HintPath>$(ScpManagedDir)\NorthwoodLib.dll</HintPath>
     </Reference>
     <Reference Include="OggVorbisEncoder, Version=1.2.2.0, Culture=neutral, processorArchitecture=MSIL">

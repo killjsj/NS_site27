@@ -1,3 +1,4 @@
+global using ItemType = InventorySystem.Items.ItemType;
 using Log = LabApi.Features.Console.Logger;
 using LabApi.Events.Handlers;
 using CommandSystem;

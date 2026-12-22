@@ -118,7 +118,7 @@ namespace NS_site27_heavy.heavy.Module.Weapons
                 var p = Primitive.Create(position, Quaternion.identity, new Vector3(radius, radius, radius), networkSpawn: false);
                 p.Flags = AdminToys.PrimitiveFlags.Visible;
                 p.Color = new Color(1, 1, 1, 0.25f);
-                p.Type = PrimitiveType.Sphere;
+                p.Type = AdminToys.PrimitiveToyType.Sphere;
                 p.Spawn();
                 var animator = p.GameObject.AddComponent<ScaleAnimator>();
                 animator.endScale = Vector3.one * radius * 2f;
@@ -256,7 +256,7 @@ namespace NS_site27_heavy.heavy.Module.Weapons
 
             Vector3 impulse = (delta / magnitude * distanceFactor * 10f) + Vector3.up;
 
-            bool damaged = dest.Damage(damage, new ExplosionDamageHandler(attacker, impulse, damage, 50, explosionType), dest.CenterOfMass);
+            bool damaged = dest.Damage(damage, new ExplosionDamageHandler(attacker, attacker, impulse, damage, 50, explosionType), dest.CenterOfMass);
 
             if (damaged && ReferenceHub.TryGetHubNetID(dest.NetworkId, out ReferenceHub targetHub))
             {

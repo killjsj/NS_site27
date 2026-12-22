@@ -29,6 +29,10 @@ def check_heavy_sources():
 def check_project(folder):
     project = next(folder.glob("*.csproj"))
     root = ET.parse(project)
+    hints = {node.text for node in root.findall(".//{*}HintPath")}
+    for assembly in ("LabApi", "YamlDotNet", "NorthwoodLib", "Northwood.SCPSL"):
+        if f"$(ScpManagedDir)\\{assembly}.dll" not in hints:
+            raise ValueError(f"{project} must use the server copy of {assembly}")
     packages = ET.parse(folder / "packages.config")
     versions = {p.attrib["id"]: p.attrib["version"] for p in packages.findall("package")}
     for file in (project, folder / "packages.config"):
@@ -66,7 +70,7 @@ if __name__ == "__main__":
     check_heavy_sources()
     api = check_project(API)
     heavy = check_project(HEAVY)
-    for name in ("Northwood.LabAPI", "Lib.Harmony", "YamlDotNet"):
+    for name in ("Lib.Harmony", "NAudio"):
         if api[name] != heavy[name]:
             raise ValueError(f"Version mismatch for {name}")
         print(name, heavy[name])

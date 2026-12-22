@@ -4,7 +4,7 @@ on:
     branches: [feature/heavy-labapi]
     paths:
       - .github/workflows/heavy-beta.yml
-      - NS_site27_heavyThings/test_public_beta.py
+      - 'NS_site27_heavyThings/*.py'
       - 'NS_site27*/**/*.cs'
       - 'NS_site27*/*.csproj'
       - 'NS_site27*/packages.config'

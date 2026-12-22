@@ -19,6 +19,9 @@ namespace NS_site27_heavy.Core
         public static Player SpawnDummy(string name, RoleTypeId role, Vector3? position = null)
         {
             var hub = DummyUtils.SpawnDummy(name);
+            // 15.0 uses UserId as the key when generating a loadout keycard serial.
+            if (string.IsNullOrEmpty(hub.authManager.UserId))
+                hub.authManager.UserId = $"heavy-{hub.netId}@dummy";
             var player = Player.Get(hub);
             Dummies.Add(player);
             hub.serverRoles.NetworkHideFromPlayerList = true;

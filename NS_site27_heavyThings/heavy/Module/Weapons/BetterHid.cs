@@ -1,11 +1,11 @@
-﻿using AudioManagerAPI.Defaults;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Item = LabApi.Features.Wrappers.Item;
+using Door = LabApi.Features.Wrappers.Door;
+using Log = LabApi.Features.Console.Logger;
+using LabApi.Events.Handlers;
+using LabApi.Events.Arguments.PlayerEvents;
+using AudioManagerAPI.Defaults;
 using AudioManagerAPI.Features.Enums;
-using Exiled.API.Features;
-using Exiled.API.Features.Attributes;
-using Exiled.API.Features.Core.UserSettings;
-using Exiled.API.Features.Items;
-using Exiled.API.Features.Spawn;
-using Exiled.Events.EventArgs.Player;
 using Interactables;
 using Interactables.Interobjects;
 using Interactables.Interobjects.DoorUtils;
@@ -23,14 +23,13 @@ using UnityEngine;
 
 namespace NS_site27_heavy.heavy.Module.Weapons
 {
-    [CustomItem(ItemType.Lantern)]
+    [HeavyItem(ItemType.Lantern)]
     internal class BetterHid : CustomItemPlus
     {
         public override uint Id { get; set; } = 2131;
         public override string Name { get; set; } = "a";
         public override string Description { get; set; } = "b";
         public override float Weight { get; set; } = 2f;
-        public override SpawnProperties SpawnProperties { get; set; } = null;
         public NS_site27_api.Modules.SettingManagement.SettingBase settingL { get; private set; }
         public NS_site27_api.Modules.SettingManagement.SettingBase settingH { get; private set; }
         public Dictionary<Item, BHID_playerInfos> BHIDs = new();
@@ -108,12 +107,13 @@ namespace NS_site27_heavy.heavy.Module.Weapons
             InitSetting();
 
             StaticUnityMethods.OnUpdate += OnUpdateFrame;
-            Exiled.Events.Handlers.Player.ChangedItem += ChangedItem;
+            PlayerEvents.ChangedItem += ChangedItem;
         }
         public override void Destroy()
         {
             StaticUnityMethods.OnUpdate -= OnUpdateFrame;
-            Exiled.Events.Handlers.Player.ChangedItem -= ChangedItem;
+            PlayerEvents.ChangedItem -= ChangedItem;
+            foreach (var state in BHIDs.Values) StopAudio(state);
             BHIDs.Clear();
             base.Destroy();
         }
@@ -121,19 +121,24 @@ namespace NS_site27_heavy.heavy.Module.Weapons
         protected override void OnWaitingForPlayers()
         {
             base.OnWaitingForPlayers();
+            foreach (var state in BHIDs.Values) StopAudio(state);
             BHIDs.Clear();
         }
-        public void ChangedItem(ChangedItemEventArgs ev)
+        public void ChangedItem(PlayerChangedItemEventArgs ev)
         {
-            var player = ev.Player;
-            if (!Check(ev.OldItem))
+            if (Check(ev.OldItem))
             {
+                if (BHIDs.TryGetValue(ev.OldItem, out var state))
+                {
+                    StopAudio(state);
+                    state.Status = BHID_status.Idle;
+                }
                 SettingManager.Instance.UnregisterForPlayer(ev.Player, settingL);
                 SettingManager.Instance.UnregisterForPlayer(ev.Player, settingH);
                 //var ui = PlayerUI.Get(player);
                 //ui.PlayerDisplay.RemoveHint(hint);
             }
-            if (Check(ev.Item))
+            if (Check(ev.NewItem))
             {
                 SettingManager.Instance.RegisterForPlayer(ev.Player, settingL);
                 SettingManager.Instance.RegisterForPlayer(ev.Player, settingH);
@@ -177,6 +182,7 @@ namespace NS_site27_heavy.heavy.Module.Weapons
         }
         public void OnPressing(Player player, bool isPressed, bool Heavy)
         {
+            if (!Check(player.CurrentItem)) return;
             var info = TryGetBHID_Info(player.CurrentItem);
             if (info == null)
             {
@@ -256,6 +262,12 @@ namespace NS_site27_heavy.heavy.Module.Weapons
             foreach (var item in BHIDs)
             {
                 var info = item.Value;
+                if (item.Key.IsDestroyed || item.Key.CurrentOwner?.CurrentItem != item.Key)
+                {
+                    if (info.Status != BHID_status.Idle) StopAudio(info);
+                    info.Status = BHID_status.Idle;
+                    continue;
+                }
                 switch (info.Status)
                 {
                     case BHID_status.Idle:
@@ -292,8 +304,8 @@ namespace NS_site27_heavy.heavy.Module.Weapons
                     case BHID_status.Shooting:
                         var d = info.choose == LastFireModeChoose.H ? DamageForTick_H : DamageForTick_L;
                         info.CurrentBattery = Mathf.Max(0, info.CurrentBattery - d);
-                        var o = info.Item.Owner;
-                        Raycast(o.CameraTransform, 0.65f, 10, out var num);
+                        var o = info.Item.CurrentOwner;
+                        Raycast(o.Camera, 0.65f, 10, out var num);
                         foreach (IDestructible destructible in DetectedDestructibles)
                         {
                             if (destructible is HitboxIdentity hi && hi.TargetHub == o.ReferenceHub)
@@ -305,7 +317,7 @@ namespace NS_site27_heavy.heavy.Module.Weapons
                         }
                         for (int i = 0; i < num; i++)
                         {
-                            if (DetectionsNonAlloc[i].TryGetComponent<InteractableCollider>(out InteractableCollider interactableCollider) && CheckIntercolLineOfSight(o.CameraTransform.position, interactableCollider))
+                            if (DetectionsNonAlloc[i].TryGetComponent<InteractableCollider>(out InteractableCollider interactableCollider) && CheckIntercolLineOfSight(o.Camera.position, interactableCollider))
                             {
                                 HandlePotentialDoor(interactableCollider, o);
                             }
@@ -389,7 +401,7 @@ namespace NS_site27_heavy.heavy.Module.Weapons
 
             StopAudio(info);
             info.Status = status;
-            var player = info.Item.Owner;
+            var player = info.Item.CurrentOwner;
             if (player == null)
             {
                 return;
@@ -477,7 +489,7 @@ namespace NS_site27_heavy.heavy.Module.Weapons
                 key,
                 () =>
                 {
-                    return info.Item.Owner == null ? Vector3.zero : info.Item.Owner.Position;
+                    return info.Item.CurrentOwner == null ? Vector3.zero : info.Item.CurrentOwner.Position;
                 },
                 () => true,
                 priority: AudioPriority.High,

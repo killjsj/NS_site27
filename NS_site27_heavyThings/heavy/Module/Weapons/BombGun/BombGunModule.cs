@@ -1,10 +1,12 @@
-using Exiled.API.Features.Pickups;
-using Exiled.Events.EventArgs.Player;
-using Exiled.Events.EventArgs.Scp914;
+using InventorySystem.Items.Pickups;
+using Item = LabApi.Features.Wrappers.Item;
+using Pickup = LabApi.Features.Wrappers.Pickup;
+using LabApi.Events.Handlers;
+using LabApi.Events.Arguments.PlayerEvents;
+using LabApi.Events.Arguments.Scp914Events;
 using NS_site27_heavy.Core;
 using System.Collections.Generic;
 using UnityEngine;
-using Item = Exiled.API.Features.Items.Item;
 
 namespace NS_site27_heavy.Modules.Weapons.BombGun
 {
@@ -18,7 +20,8 @@ namespace NS_site27_heavy.Modules.Weapons.BombGun
     {
         public override string ModuleName => "BombGun";
         public static HashSet<ushort> BombGunSerials = new();
-        public static int ActiveGrenades = 0;
+        internal static readonly HashSet<ushort> Grenades = new();
+        public static int ActiveGrenades => Grenades.Count;
         public static BombGunModule Ins { get; private set; }
         public static int MaxActiveGrenades => (Ins?.Config.MaxBombs + 200) ?? 300;
 
@@ -27,27 +30,39 @@ namespace NS_site27_heavy.Modules.Weapons.BombGun
         public override void OnEnable()
         {
             Ins = this;
-            Exiled.Events.Handlers.Player.Shot += Handler.OnPlayerShotWeapon;
-            Exiled.Events.Handlers.Scp914.UpgradingPickup += Handler.OnUpgradingPickup;
-            Exiled.Events.Handlers.Scp914.UpgradingInventoryItem += Handler.OnUpgradingInventoryItem;
+            ServerEvents.RoundRestarted += Reset;
+            ItemPickupBase.OnPickupDestroyed += PickupDestroyed;
+            PlayerEvents.ShotWeapon += Handler.OnPlayerShotWeapon;
+            Scp914Events.ProcessingPickup += Handler.OnUpgradingPickup;
+            Scp914Events.ProcessingInventoryItem += Handler.OnUpgradingInventoryItem;
         }
 
         public override void OnDisable()
         {
             Ins = null;
-            Exiled.Events.Handlers.Player.Shot -= Handler.OnPlayerShotWeapon;
-            Exiled.Events.Handlers.Scp914.UpgradingPickup -= Handler.OnUpgradingPickup;
-            Exiled.Events.Handlers.Scp914.UpgradingInventoryItem -= Handler.OnUpgradingInventoryItem;
+            ServerEvents.RoundRestarted -= Reset;
+            ItemPickupBase.OnPickupDestroyed -= PickupDestroyed;
+            PlayerEvents.ShotWeapon -= Handler.OnPlayerShotWeapon;
+            Scp914Events.ProcessingPickup -= Handler.OnUpgradingPickup;
+            Scp914Events.ProcessingInventoryItem -= Handler.OnUpgradingInventoryItem;
+            Reset();
+        }
+
+        private static void PickupDestroyed(ItemPickupBase pickup) => Grenades.Remove(pickup.ItemId.SerialNumber);
+
+        private static void Reset()
+        {
+            Grenades.Clear();
             BombGunSerials.Clear();
         }
     }
 
     public class BombHandle
     {
-        public void OnPlayerShotWeapon(ShotEventArgs ev)
+        public void OnPlayerShotWeapon(PlayerShotWeaponEventArgs ev)
         {
             var player = ev.Player;
-            var gun = ev.Firearm;
+            var gun = ev.FirearmItem;
 
             if (!BombGunModule.BombGunSerials.Contains(gun.Serial))
             {
@@ -59,18 +74,17 @@ namespace NS_site27_heavy.Modules.Weapons.BombGun
                 return;
             }
 
-            var pos = player.CameraTransform.position + (player.CameraTransform.forward * UnityEngine.Random.value);
-            var grenade = Item.Create(ItemType.GrenadeHE);
-            var pickup = grenade.CreatePickup(pos, Quaternion.identity, true) as GrenadePickup;
+            var pos = player.Camera.position + (player.Camera.forward * UnityEngine.Random.value);
+            var pickup = Pickup.Create(ItemType.GrenadeHE, pos, Quaternion.identity);
 
             if (pickup?.Rigidbody != null)
             {
-                pickup.Rigidbody.AddForce(player.CameraTransform.forward * 25, ForceMode.Impulse);
-                BombGunModule.ActiveGrenades++;
+                pickup.Rigidbody.AddForce(player.Camera.forward * BombGunModule.Ins.Config.ShootForce, ForceMode.Impulse);
+                BombGunModule.Grenades.Add(pickup.Serial);
             }
         }
 
-        public void OnUpgradingPickup(UpgradingPickupEventArgs ev)
+        public void OnUpgradingPickup(Scp914ProcessingPickupEventArgs ev)
         {
             if (ev.Pickup != null && BombGunModule.BombGunSerials.Contains(ev.Pickup.Serial))
             {
@@ -78,7 +92,7 @@ namespace NS_site27_heavy.Modules.Weapons.BombGun
             }
         }
 
-        public void OnUpgradingInventoryItem(UpgradingInventoryItemEventArgs ev)
+        public void OnUpgradingInventoryItem(Scp914ProcessingInventoryItemEventArgs ev)
         {
             if (ev.Item != null && BombGunModule.BombGunSerials.Contains(ev.Item.Serial))
             {

@@ -1,4 +1,3 @@
-using Exiled.API.Interfaces;
 using MEC;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -22,7 +21,7 @@ namespace NS_site27_heavy.Core
         public static List<IModule> Modules { get; } = new List<IModule>();
         public static List<CoroutineHandle> ClearOnEnd { get; } = new List<CoroutineHandle>();
 
-        public static string ConfigFolder => Instance.ConfigPath;
+        public static string ConfigFolder => LabApi.Loader.ConfigurationLoader.GetConfigDirectory(Instance).FullName;
 
         public static CoroutineHandle RunCoroutine(IEnumerator<float> coroutine, bool stopOnEnd = true)
         {
@@ -48,6 +47,7 @@ namespace NS_site27_heavy.Core
                 }
             }
             ClearOnEnd.Clear();
+            GameServices.Reset();
         }
     }
     public class NullModuleConfig : ModuleConfigBase
@@ -72,7 +72,7 @@ namespace NS_site27_heavy.Core
         }
     }
 
-    public class PluginConfig : IConfig
+    public class PluginConfig
     {
         [Description("插件是否启用")]
         public bool IsEnabled { get; set; } = true;

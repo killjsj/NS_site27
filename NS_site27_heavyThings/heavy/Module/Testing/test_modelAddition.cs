@@ -1,7 +1,7 @@
+using Player = LabApi.Features.Wrappers.Player;
+using Log = LabApi.Features.Console.Logger;
 using AdminToys;
 using CommandSystem;
-using Exiled.API.Extensions;
-using Exiled.API.Features;
 using HarmonyLib;
 using PlayerRoles.FirstPersonControl;
 using PlayerRoles.FirstPersonControl.Thirdperson;
@@ -45,7 +45,7 @@ namespace NS_site27_heavy.heavy.Module.testing
                     }
                     var i2 = new List<AdminToyBase>();
                     primitives.Add((so, i2));
-                    if (player.Role.Base is IFpcRole fpc)
+                    if (player.RoleBase is IFpcRole fpc)
                     {
                         if (fpc.FpcModule.CharacterModelInstance is not AnimatedCharacterModel animatedCharacterModel)
                         {

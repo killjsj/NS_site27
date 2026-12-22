@@ -1,4 +1,6 @@
-﻿using Exiled.API.Features;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Log = LabApi.Features.Console.Logger;
+using LabApi.Events.Handlers;
 using MEC;
 using NS_site27_api.Extensions;
 using NS_site27_heavy.Core;
@@ -29,10 +31,10 @@ namespace NS_site27_heavy.heavy.Module.Testing
             {
                 return ds;
             }
-            var np = Npc.Spawn($"dummy of {master.Nickname}", master.Role.Type, true, master.Position);
+            var np = GameServices.SpawnDummy($"dummy of {master.Nickname}", master.Role, true, master.Position);
             _ = Timing.CallDelayed(0.5f, () =>
             {
-                _ = LabApi.Features.Wrappers.Player.Get(np.ReferenceHub).TryLookDirection(master.CameraTransform.forward);
+                _ = LabApi.Features.Wrappers.Player.Get(np.ReferenceHub).TryLookDirection(master.Camera.forward);
                 np.ReferenceHub.serverRoles.NetworkHideFromPlayerList = true;
                 SpectatableVisibilityManager.SetHidden(np.ReferenceHub, true);
             });
@@ -88,11 +90,10 @@ namespace NS_site27_heavy.heavy.Module.Testing
                 {
                     foreach (var item in playerToDummys)
                     {
-                        item.Value.Dummy.CurrentItem = item.Value.Master.CurrentItem;
-                        item.Value.Dummy.RankColor = item.Value.Master.RankColor;
-                        item.Value.Dummy.RankName = item.Value.Master.RankName;
-                        item.Value.Dummy.Wearables = item.Value.Master.Wearables;
-                        item.Value.Dummy.DisplayNickname = item.Value.Master.DisplayNickname;
+                        GameServices.CopyHeldItem(item.Value.Master, item.Value.Dummy);
+                        item.Value.Dummy.GroupColor = item.Value.Master.GroupColor;
+                        item.Value.Dummy.GroupName = item.Value.Master.GroupName;
+                        item.Value.Dummy.DisplayName = item.Value.Master.DisplayName;
                         item.Value.Dummy.CustomInfo = item.Value.Master.CustomInfo;
                         item.Value.Dummy.InfoArea = item.Value.Master.InfoArea;
                         item.Value.Dummy.Health = item.Value.Master.Health;
@@ -119,17 +120,19 @@ namespace NS_site27_heavy.heavy.Module.Testing
         public static CoroutineHandle ch;
         public void OnEnable()
         {
-            Exiled.Events.Handlers.Server.RestartingRound += Restart;
-            Exiled.Events.Handlers.Server.WaitingForPlayers += Wait;
+            ServerEvents.RoundRestarted += Restart;
+            ServerEvents.WaitingForPlayers += Wait;
         }
 
         public void OnDisable()
         {
-            Exiled.Events.Handlers.Server.RestartingRound -= Restart;
-            Exiled.Events.Handlers.Server.WaitingForPlayers -= Wait;
+            ServerEvents.RoundRestarted -= Restart;
+            ServerEvents.WaitingForPlayers -= Wait;
+            Restart();
         }
         public static void Restart()
         {
+            foreach (var pair in playerToDummys.Values) GameServices.DestroyDummy(pair.Dummy);
             playerToDummys.Clear();
             if (ch.IsRunning)
             {

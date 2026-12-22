@@ -1,12 +1,12 @@
-﻿using Exiled.API.Features.Attributes;
-using Exiled.API.Features.Spawn;
-using Exiled.Events.EventArgs.Player;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using LabApi.Events.Handlers;
+using LabApi.Events.Arguments.PlayerEvents;
 using NS_site27_api.Modules.CustomRolePlus;
 using PlayerStatsSystem;
 
 namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 {
-    [CustomItem(ItemType.Coin)]
+    [HeavyItem(ItemType.Coin)]
     internal class WhipS : CustomItemPlus
     {
         public static WhipS Ins;
@@ -16,7 +16,6 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
         public override string Description { get => "corn"; set { } }
         public override float Weight { get => 3f; set { } }
 
-        public override SpawnProperties SpawnProperties { get => new(); set { } }
         public override void Init()
         {
             Type = ItemType.Coin;
@@ -30,28 +29,28 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
         }
         protected override void SubscribeEvents()
         {
-            Exiled.Events.Handlers.Player.Hurting += OnHurt;
+            PlayerEvents.Hurting += OnHurt;
             base.SubscribeEvents();
         }
         protected override void UnsubscribeEvents()
         {
             base.UnsubscribeEvents();
-            Exiled.Events.Handlers.Player.Hurting -= OnHurt;
+            PlayerEvents.Hurting -= OnHurt;
 
         }
-        public void OnHurt(HurtingEventArgs ev)
+        public void OnHurt(PlayerHurtingEventArgs ev)
         {
-            if (ev.DamageHandler.Base is JailbirdDamageHandler)
+            if (ev.DamageHandler is JailbirdDamageHandler damage)
             {
                 if (ev.Player.CurrentItem != null && Check(ev.Player.CurrentItem))
                 {
-                    ev.Amount = 2;
+                    damage.Damage = 2;
                 }
             }
 
         }
     }
-    [CustomItem(ItemType.ArmorLight)]
+    [HeavyItem(ItemType.ArmorLight)]
     internal class AM : CustomArmor
     {
         public static AM Ins;
@@ -61,7 +60,6 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
         public override string Description { get => "123"; set { } }
         public override float Weight { get => 3f; set { } }
 
-        public override SpawnProperties SpawnProperties { get => new(); set { } }
         public override void Init()
         {
             Type = ItemType.ArmorLight;
@@ -76,16 +74,16 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
         }
         protected override void SubscribeEvents()
         {
-            Exiled.Events.Handlers.Player.Hurting += OnHurt;
+            PlayerEvents.Hurting += OnHurt;
             base.SubscribeEvents();
         }
         protected override void UnsubscribeEvents()
         {
             base.UnsubscribeEvents();
-            Exiled.Events.Handlers.Player.Hurting -= OnHurt;
+            PlayerEvents.Hurting -= OnHurt;
 
         }
-        public void OnHurt(HurtingEventArgs ev)
+        public void OnHurt(PlayerHurtingEventArgs ev)
         {
         }
     }

@@ -1,8 +1,5 @@
 using AudioManagerAPI.Features.Enums;
 using AudioManagerAPI.Speakers.State;
-using Exiled.API.Extensions;
-using Exiled.API.Features.Core.UserSettings;
-using Exiled.Events.EventArgs.Player;
 using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Features.Wrappers;
 using NS_site27_heavy.Core;
@@ -16,7 +13,7 @@ using System.Linq;
 using UnityEngine;
 using VoiceChat.Networking;
 using YamlDotNet.Serialization;
-using Player = Exiled.API.Features.Player;
+using Player = LabApi.Features.Wrappers.Player;
 
 namespace NS_site27_api.Modules.PlayerManagement
 {
@@ -27,7 +24,7 @@ namespace NS_site27_api.Modules.PlayerManagement
 
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Player.ChangingRole -= OnChangingRole;
+            LabApi.Events.Handlers.PlayerEvents.ChangingRole -= OnChangingRole;
             VoiceSetting = null;
             LabApi.Events.Handlers.PlayerEvents.SendingVoiceMessage -= VoiceChatting;
         }
@@ -36,7 +33,7 @@ namespace NS_site27_api.Modules.PlayerManagement
         {
             VoiceSetting = new KeybindSetting(Config.SettingId, "SCP对人类语音", UnityEngine.KeyCode.V, false, false, "按下此键可以让SCP的语音对人类可听", 255, null, (p, sb) =>
             {
-                if (p != null && p.IsScp && sb != null && sb.Id == Config.SettingId && sb is KeybindSetting keybind && keybind.IsPressed)
+                if (p != null && p.IsSCP && sb != null && sb.Id == Config.SettingId && sb is KeybindSetting keybind && keybind.IsPressed)
                 {
                     _ = !TalkTohumanScp.Contains(p.ReferenceHub) ? TalkTohumanScp.Add(p.ReferenceHub) : TalkTohumanScp.Remove(p.ReferenceHub);
                     string str = TalkTohumanScp.Contains(p.ReferenceHub) ? "<color=green><size=20>已开启 SCP对人类语音</size></color>" : "<color=red><size=20>已关闭 SCP对人类语音</size></color>";
@@ -45,12 +42,12 @@ namespace NS_site27_api.Modules.PlayerManagement
 
                 }
             });
-            Exiled.Events.Handlers.Player.ChangingRole += OnChangingRole;
+            LabApi.Events.Handlers.PlayerEvents.ChangingRole += OnChangingRole;
             LabApi.Events.Handlers.PlayerEvents.SendingVoiceMessage += VoiceChatting;
         }
-        public static void OnChangingRole(ChangingRoleEventArgs ev)
+        public static void OnChangingRole(PlayerChangingRoleEventArgs ev)
         {
-            if (ev.IsAllowed && !ev.NewRole.IsScp() && ev.Player.Role.Team == Team.SCPs)
+            if (ev.IsAllowed && !ev.NewRole.IsScp() && ev.OldRole.Team == Team.SCPs)
             {
                 SettingManager.Instance.UnregisterForPlayer(ev.Player, VoiceSetting);
                 _ = TalkTohumanScp.Remove(ev.Player.ReferenceHub);
@@ -61,7 +58,7 @@ namespace NS_site27_api.Modules.PlayerManagement
                     ScpToSpeaker[ev.Player] = null;
                 }
             }
-            if (ev.IsAllowed && ev.NewRole.IsScp() && ev.Player.Role.Team != Team.SCPs && ev.NewRole != RoleTypeId.Scp079)
+            if (ev.IsAllowed && ev.NewRole.IsScp() && ev.OldRole.Team != Team.SCPs && ev.NewRole != RoleTypeId.Scp079)
             {
                 _ = TalkTohumanScp.Remove(ev.Player.ReferenceHub);
                 SettingManager.Instance.RegisterForPlayer(ev.Player, VoiceSetting);

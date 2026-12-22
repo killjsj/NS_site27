@@ -1,5 +1,4 @@
 using AdminToys;
-using Exiled.API.Features.Toys;
 using Mirror;
 using System.Collections.Generic;
 using UnityEngine;
@@ -302,14 +301,7 @@ namespace NS_site27_heavy.heavy.Module.dage
 
         private PrimitiveObjectToy CreateSegment()
         {
-            PrimitiveObjectToy prefab = Primitive.Prefab;
-            if (prefab == null)
-            {
-                Debug.LogError($"{nameof(LightningBolt)} could not find the primitive toy prefab.");
-                return null;
-            }
-
-            PrimitiveObjectToy segment = Instantiate(prefab);
+            PrimitiveObjectToy segment = LabApi.Features.Wrappers.PrimitiveObjectToy.Create(networkSpawn: false).Base;
             segment.name = $"LightningSegment {_segments.Count + 1}";
 
             if (_parented)

@@ -1,9 +1,10 @@
-﻿using AudioManagerAPI.Defaults;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Log = LabApi.Features.Console.Logger;
+using LabApi.Events.Handlers;
+using LabApi.Events.Arguments.PlayerEvents;
+using AudioManagerAPI.Defaults;
 using AudioManagerAPI.Features.Enums;
 using DrawableLine;
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
-using HarmonyLib;
 using InventorySystem.Items.Firearms.Modules;
 using MEC;
 using NAudio.Wave;
@@ -15,7 +16,6 @@ using PlayerRoles.FirstPersonControl;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using UnityEngine;
 using Utils.Networking;
 namespace NS_site27_heavy.heavy.Module.dage
@@ -38,7 +38,7 @@ namespace NS_site27_heavy.heavy.Module.dage
                 return;
             }
 
-            if (player.Role.Base is not IFpcRole)
+            if (player.RoleBase is not IFpcRole)
             {
                 return;
             }
@@ -59,7 +59,7 @@ namespace NS_site27_heavy.heavy.Module.dage
         }
         private const float ConeHalfAngle = 20f;
         private const float MaxRange = 150f;
-        public void shoot(ShootingEventArgs ev)
+        public void shoot(PlayerShootingWeaponEventArgs ev)
         {
             if (!ev.IsAllowed)
             {
@@ -72,10 +72,10 @@ namespace NS_site27_heavy.heavy.Module.dage
                 return;
             }
 
-            Transform cam = ev.Player.CameraTransform;
+            Transform cam = ev.Player.Camera;
             Vector3 origin = cam.position + (cam.forward * 0.1f);
 
-            bool preferHead = AimTargeting.PrefersHeadshot(ev.Firearm?.Base);
+            bool preferHead = AimTargeting.PrefersHeadshot(ev.FirearmItem?.Base);
 
             if (!AimTargeting.TryFindTarget(hub, origin, cam.forward, preferHead, out HitboxIdentity target))
             {
@@ -86,7 +86,6 @@ namespace NS_site27_heavy.heavy.Module.dage
 
             AimOverride.Set(hub, target);
 
-            ev.Direction = (aimPoint - origin).normalized;
             _ = LabApi.Features.Wrappers.Player.Get(ev.Player.ReferenceHub)?.TryLookAt(aimPoint);
             DrawTracer(hub, origin, aimPoint);
 
@@ -101,27 +100,6 @@ namespace NS_site27_heavy.heavy.Module.dage
                 new Vector3[2] { start, end }
             ).SendToHubsConditionally(x => x == receiver);
         }
-
-        [HarmonyPatch]
-        internal static class ExactRayPatch
-        {
-            private static MethodBase TargetMethod()
-            {
-                return AccessTools.Method(typeof(HitscanHitregModuleBase), "RandomizeRay");
-            }
-
-            private static bool Prefix(HitscanHitregModuleBase __instance, Ray ray, float angle, ref Ray __result)
-            {
-                ReferenceHub owner = __instance.Firearm?.Owner;
-                if (owner == null || !AimOverride.TryConsume(owner, ray.origin, out Vector3 dir))
-                {
-                    return true;
-                }
-
-                __result = new Ray(ray.origin, dir); return false;
-            }
-        }
-
 
         private static readonly CachedLayerMask l = new("Player", "Hitbox");
         public static RaycastHit[] ConeCastAll(
@@ -161,14 +139,14 @@ namespace NS_site27_heavy.heavy.Module.dage
         }
         public void OnEnable()
         {
-            Exiled.Events.Handlers.Player.Shooting += shoot;
-            Exiled.Events.Handlers.Server.RestartingRound += restart;
+            PlayerEvents.ShootingWeapon += shoot;
+            ServerEvents.RoundRestarted += restart;
         }
 
         public void OnDisable()
         {
-            Exiled.Events.Handlers.Player.Shooting -= shoot;
-            Exiled.Events.Handlers.Server.RestartingRound -= restart;
+            PlayerEvents.ShootingWeapon -= shoot;
+            ServerEvents.RoundRestarted -= restart;
         }
 
         public void OnReloadConfig()
@@ -221,7 +199,7 @@ namespace NS_site27_heavy.heavy.Module.dage
         public override bool OnTrigger()
         {
             if (ZhuXian.guas.Contains(player)) { return true; }
-            if (player.Role.Base is IFpcRole fpc)
+            if (player.RoleBase is IFpcRole fpc)
             {
                 if (fpc.FpcModule?.Motor?.JumpController != null)
                 {
@@ -237,7 +215,7 @@ namespace NS_site27_heavy.heavy.Module.dage
         public override float CoolDownRemaining { get => base.CoolDownRemaining; set => base.CoolDownRemaining = value; }
         public override AbilityBase Register(Player player)
         {
-            if (player.Role.Base is IFpcRole fpc)
+            if (player.RoleBase is IFpcRole fpc)
             {
                 fpc.FpcModule.FallDamageSettings.Enabled = false;
             }

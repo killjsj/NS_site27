@@ -1,7 +1,8 @@
-﻿using CommandSystem;
-using Exiled.API.Extensions;
-using Exiled.API.Features;
-using Exiled.API.Features.Roles;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Room = LabApi.Features.Wrappers.Room;
+using Log = LabApi.Features.Console.Logger;
+using NS_site27_heavy.Core;
+using CommandSystem;
 using MEC;
 using Mirror;
 using PlayerRoles;
@@ -23,13 +24,12 @@ namespace Next_generationSite_27.UnionP
     {
         public static BetterZombie Create(Player Owner)
         {
-            var p = Npc.Spawn("Zombie", RoleTypeId.Scp0492, true, Owner.Position);
-            p.RoleManager.ServerSetRole(RoleTypeId.Scp0492, RoleChangeReason.Died);
+            var p = GameServices.SpawnDummy("Zombie", RoleTypeId.Scp0492, true, Owner.Position);
             p.Position = Owner.Position;
             return new BetterZombie(p, Owner);
         }
         public Player CurrentTarget { get; set; }
-        public Npc Zombie { get; set; }
+        public Player Zombie { get; set; }
         public Player Owner { get; set; }
         public Dictionary<Player, float> Hatreds = new();
         public float tick = 0.2f;
@@ -38,7 +38,7 @@ namespace Next_generationSite_27.UnionP
         public float DoorOpenRange = 2f;
         public float BiteRange = 1f;
         public float LockOut = 40f;
-        public BetterZombie(Npc zombie, Player owner)
+        public BetterZombie(Player zombie, Player owner)
         {
             Zombie = zombie;
             Owner = owner;
@@ -121,7 +121,7 @@ null
 
         private float GetZombieSpeed()
         {
-            return Zombie.Role is Scp0492Role role ? role.MovementSpeed : 4f;
+            return Zombie.RoleBase is IFpcRole role ? role.FpcModule.VelocityForState(PlayerMovementState.Sprinting, false) : 4f;
         }
 
         private void HandleStuck()
@@ -165,7 +165,7 @@ null
         public AbilityCooldown AttackCooldown = new();
         public IEnumerator<float> Update()
         {
-            while (Zombie.Role.Type == RoleTypeId.Scp0492)
+            while (!Zombie.IsDestroyed && Zombie.Role == RoleTypeId.Scp0492)
             {
                 if (Zombie.GameObject == null)
                 {
@@ -185,11 +185,11 @@ null
                             continue;
                         }
 
-                        foreach (var item in Player.Enumerable.Where(x => HitboxIdentity.IsEnemy(Zombie.ReferenceHub, x.ReferenceHub)))
+                        foreach (var item in Player.List.Where(x => HitboxIdentity.IsEnemy(Zombie.ReferenceHub, x.ReferenceHub)))
                         {
                             if (Vector3.Distance(item.Position, Zombie.Position) <= 20f ||
-                                VisionInformation.GetVisionInformation(Zombie.ReferenceHub, Zombie.CameraTransform, item.Position, 0.02f, 50f, true, true, 0, true).IsLooking ||
-                                VisionInformation.GetVisionInformation(Owner.ReferenceHub, Owner.CameraTransform, item.Position, 0.02f, 50f, true, true, 0, true).IsLooking)
+                                VisionInformation.GetVisionInformation(Zombie.ReferenceHub, Zombie.Camera, item.Position, 0.02f, 50f, true, true, 0, true).IsLooking ||
+                                VisionInformation.GetVisionInformation(Owner.ReferenceHub, Owner.Camera, item.Position, 0.02f, 50f, true, true, 0, true).IsLooking)
                             {
                                 if (Hatreds.TryGetValue(item, out var h))
                                 {
@@ -208,8 +208,7 @@ null
                                 _moveTargetPosition = null;
                                 tracking = true;
                                 CurrentTarget = item;
-                                var r = Zombie.Role as Scp0492Role;
-                                Follow(item, LockOut + 10f, 1f, r.MovementSpeed);
+                                Follow(item, LockOut + 10f, 1f, GetZombieSpeed());
                                 break;
                             }
                         }
@@ -219,16 +218,16 @@ null
                             continue;
                         }
 
-                        if (Zombie.CurrentRoom != null)
+                        if (Zombie.Room != null)
                         {
-                            foreach (var door in Zombie.CurrentRoom.Doors)
+                            foreach (var door in Zombie.Room.Doors)
                             {
-                                if (!door.IsLocked && !door.IsMoving && !door.IsOpen &&
+                                if (!door.IsLocked && !door.IsOpened &&
                                     Vector3.Distance(door.Position, Zombie.Position) <= DoorOpenRange)
                                 {
-                                    if (door.PermissionsPolicy.CheckPermissions(Zombie.ReferenceHub, door.Base, out _) || !door.IsKeycardDoor)
+                                    if (door.Permissions == 0)
                                     {
-                                        door.IsOpen = true;
+                                        door.IsOpened = true;
                                     }
                                 }
                             }
@@ -236,7 +235,7 @@ null
                     }
                     catch (Exception e)
                     {
-                        Zombie.Destroy();
+                        GameServices.DestroyDummy(Zombie);
                         Log.Info(e.ToString());
                         yield break;
                     }
@@ -250,9 +249,9 @@ null
                     if (!tracking)
                     {
                         Follow(Owner);
-                        foreach (var item in Player.Enumerable.Where(x => HitboxIdentity.IsEnemy(Zombie.ReferenceHub, x.ReferenceHub)))
+                        foreach (var item in Player.List.Where(x => HitboxIdentity.IsEnemy(Zombie.ReferenceHub, x.ReferenceHub)))
                         {
-                            if (Vector3.Distance(item.Position, Zombie.Position) <= 20f || VisionInformation.GetVisionInformation(Zombie.ReferenceHub, Zombie.CameraTransform, item.Position, 0.02f, 50f, true, true, 0, true).IsLooking || VisionInformation.GetVisionInformation(Owner.ReferenceHub, Owner.CameraTransform, item.Position, 0.02f, 50f, true, true, 0, true).IsLooking)
+                            if (Vector3.Distance(item.Position, Zombie.Position) <= 20f || VisionInformation.GetVisionInformation(Zombie.ReferenceHub, Zombie.Camera, item.Position, 0.02f, 50f, true, true, 0, true).IsLooking || VisionInformation.GetVisionInformation(Owner.ReferenceHub, Owner.Camera, item.Position, 0.02f, 50f, true, true, 0, true).IsLooking)
                             {
                                 if (Hatreds.TryGetValue(item, out var h))
                                 {
@@ -282,7 +281,7 @@ null
                             Follow(Owner);
                             continue;
                         }
-                        if (Vector3.Distance(CurrentTarget.Position, Zombie.Position) > LockOut || CurrentTarget.IsDead)
+                        if (Vector3.Distance(CurrentTarget.Position, Zombie.Position) > LockOut || !CurrentTarget.IsAlive)
                         {
                             tracking = false;
                             _ = Hatreds.Remove(CurrentTarget);
@@ -292,29 +291,28 @@ null
                         }
                         if (ReferenceHub.AllHubs.TryGetFirst(x => Vector3.Distance(x.GetPosition(), Zombie.Position) <= BiteRange && HitboxIdentity.IsEnemy(Zombie.ReferenceHub, x), out var t))
                         {
-                            var Zr = Zombie.Role.Base as ZombieRole;
+                            var Zr = Zombie.RoleBase as ZombieRole;
                             Zr.LookAtPoint(t.GetPosition());
-                            var r = Zombie.Role as Scp0492Role;
-                            if (serverSendRpcMethod != null)
+                            if (serverSendRpcMethod != null && Zr.SubroutineModule.TryGetSubroutine<ZombieAttackAbility>(out var attack))
                             {
-                                if (r.AttackAbility.Cooldown.IsReady)
+                                if (attack.Cooldown.IsReady)
                                 {
-                                    Owner.ShowHitMarker();
+                                    Owner.SendHitMarker();
                                 }
-                                _ = serverSendRpcMethod.Invoke(r.AttackAbility, new object[] { });
+                                _ = serverSendRpcMethod.Invoke(attack, new object[] { });
                             }
                         }
-                        if (Zombie.CurrentRoom != null)
+                        if (Zombie.Room != null)
                         {
-                            foreach (var item in Zombie.CurrentRoom.Doors)
+                            foreach (var item in Zombie.Room.Doors)
                             {
-                                if (!item.IsLocked && !item.IsMoving && !item.IsOpen)
+                                if (!item.IsLocked && !item.IsOpened)
                                 {
                                     if (Vector3.Distance(item.Position, Zombie.Position) <= DoorOpenRange)
                                     {
-                                        if (item.PermissionsPolicy.CheckPermissions(Zombie.ReferenceHub, item.Base, out _) || !item.IsKeycardDoor)
+                                        if (item.Permissions == 0)
                                         {
-                                            item.IsOpen = true;
+                                            item.IsOpened = true;
                                         }
                                     }
                                 }
@@ -324,15 +322,13 @@ null
                 }
                 catch (Exception ex)
                 {
-                    Zombie.Destroy();
+                    GameServices.DestroyDummy(Zombie);
                     Log.Info(ex.ToString());
                     yield break;
                 }
                 yield return Timing.WaitForSeconds(tick);
             }
-            Round.IgnoredPlayers.Remove(Zombie.ReferenceHub);
-            Player.Dictionary.Remove(Zombie.ReferenceHub.gameObject);
-            NetworkServer.Destroy(Zombie.ReferenceHub.gameObject);
+            GameServices.DestroyDummy(Zombie);
         }
 
         public void LockTo(Player item)
@@ -340,8 +336,7 @@ null
             Hatreds[item] = LockIn;
             tracking = true;
             CurrentTarget = item;
-            var r = Zombie.Role as Scp0492Role;
-            Follow(item, LockOut + 5f, 1f, r.MovementSpeed);
+            Follow(item, LockOut + 5f, 1f, GetZombieSpeed());
         }
     }
     [CommandHandler(typeof(RemoteAdminCommandHandler))]
@@ -376,9 +371,9 @@ null
                 }
                 Owner = Player.Get(list[0]);
             }
-            if (runner.KickPower < 12)
+            if (runner.ReferenceHub.serverRoles.KickPower < 12)
             {
-                response = "你没权 （player.KickPower < 12）";
+                response = "你没权 （player.ReferenceHub.serverRoles.KickPower < 12）";
                 return false;
             }
             _ = BetterZombie.Create(Owner);

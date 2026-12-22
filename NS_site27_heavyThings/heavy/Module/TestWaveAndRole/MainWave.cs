@@ -1,4 +1,7 @@
-﻿using Exiled.API.Features;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Round = LabApi.Features.Wrappers.Round;
+using Log = LabApi.Features.Console.Logger;
+using LabApi.Events.Arguments.PlayerEvents;
 using LabApi.Events.Handlers;
 using MEC;
 using NS_site27_heavy.heavy.SpecialWaveManager;
@@ -9,7 +12,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Player = Exiled.API.Features.Player;
 
 namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 {
@@ -53,20 +55,17 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 
         public override (bool success, List<Player> spawnedPlayers) SpawnPlayers(List<Player> WaitingToSpawn)
         {
-            foreach (var item in WaitingToSpawn)
+            var spawned = WaitingToSpawn.Where(player => MainRole.r?.AddRole(player) == true).ToList();
+            foreach (var item in CurrentSpawning ?? new HashSet<Player>())
             {
-                MainRole.r.AddRole(item);
-            }
-            foreach (var item in CurrentSpawning)
-            {
-                if (item.Role.Base is IFpcRole i)
+                if (item.RoleBase is IFpcRole i)
                 {
                     i.FpcModule.Motor.GravityController.Gravity = FpcGravityController.DefaultGravity;
                 }
-                item.DisableEffect(Exiled.API.Enums.EffectType.Invigorated);
+                item.DisableEffect<CustomPlayerEffects.Invigorated>();
             }
-            _ = CurrentSpawning.RemoveWhere(WaitingToSpawn.Contains);
-            return (true, WaitingToSpawn);
+            CurrentSpawning?.RemoveWhere(spawned.Contains);
+            return (spawned.Count > 0, spawned);
         }
 
         void INeedInitWave.Deinit()
@@ -129,7 +128,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
                     break;
                 }
 
-                if (Exiled.API.Features.Round.IsEnded)
+                if (Round.IsRoundEnded)
                 {
                     break;
                 }
@@ -156,11 +155,11 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
                                     continue;
                                 }
 
-                                if (player.Role.Base is IFpcRole i)
+                                if (player.RoleBase is IFpcRole i)
                                 {
                                     i.FpcModule.Motor.GravityController.Gravity = Vector3.zero;
                                 }
-                                player.EnableEffect(Exiled.API.Enums.EffectType.Invigorated);
+                                player.EnableEffect<CustomPlayerEffects.Invigorated>();
                                 player.CurrentItem = null;
                                 Vector3 pos = PlayerCamera.transform.position;
 
@@ -193,7 +192,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
             }
             foreach (var item in CurrentSpawning)
             {
-                if (item.Role.Base is IFpcRole i && i.FpcModule.Motor.GravityController.Gravity == Vector3.zero)
+                if (item.RoleBase is IFpcRole i && i.FpcModule.Motor.GravityController.Gravity == Vector3.zero)
                 {
                     i.FpcModule.Motor.GravityController.Gravity = FpcGravityController.DefaultGravity;
                 }
@@ -237,7 +236,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
             this.OnPlayDone = OnPlayDone;
             foreach (var item in WaitingToSpawn)
             {
-                item.RoleManager.ServerSetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None);
+                item.SetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None);
                 _ = CurrentSpawning.Add(item);
             }
             var hp = new SerializableSchematic()

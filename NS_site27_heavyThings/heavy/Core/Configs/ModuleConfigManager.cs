@@ -1,4 +1,4 @@
-using Exiled.API.Features;
+using Log = LabApi.Features.Console.Logger;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,7 +34,7 @@ namespace NS_site27_heavy.Core
 
         public static void Initialize(Plugin plugin)
         {
-            ConfigDir = Path.Combine(Path.GetDirectoryName(plugin.ConfigPath), "ModulesConfig", Server.Port.ToString());
+            ConfigDir = Path.Combine(LabApi.Loader.ConfigurationLoader.GetConfigDirectory(plugin).FullName, "ModulesConfig", ServerStatic.ServerPort.ToString());
             if (!Directory.Exists(ConfigDir))
             {
                 _ = Directory.CreateDirectory(ConfigDir);
@@ -67,6 +67,9 @@ namespace NS_site27_heavy.Core
                 catch (Exception ex)
                 {
                     Log.Warn($"Failed to load config for {moduleName}, using defaults: {ex.Message}");
+                    var fallback = new T { ModuleName = moduleName };
+                    ConfigCache[moduleName] = fallback;
+                    return fallback;
                 }
             }
 

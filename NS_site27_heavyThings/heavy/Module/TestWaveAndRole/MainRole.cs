@@ -1,7 +1,5 @@
-﻿using Exiled.API.Features;
-using Exiled.API.Features.Attributes;
-using Exiled.API.Features.Toys;
-using Exiled.Events.EventArgs.Player;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Primitive = LabApi.Features.Wrappers.PrimitiveObjectToy;
 using HarmonyLib;
 using MEC;
 using NS_site27_api.Modules.CustomRolePlus;
@@ -14,7 +12,6 @@ using UnityEngine;
 
 namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 {
-    [CustomRole(PlayerRoles.RoleTypeId.FacilityGuard)]
     public class MainRole : CustomRolePlus
     {
         public override uint Id { get; set; } = 37198;
@@ -31,28 +28,15 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
             abilities.Add(new DebuggersAbility2());
             abilities.Add(new DebuggersAbility3());
             anim_get = typeof(AnimatedCharacterModel).PropertyGetter("Animator");
-            Exiled.Events.Handlers.Player.ChangingRole += cr;
             r = this;
         }
-        public void cr(ChangingRoleEventArgs ev)
+        protected override void RoleRemoved(Player player)
         {
-            if (Check(ev.Player))
-            {
-                if (true)
-                {
-                    ModelAdd.Clear(ev.Player, "test-armor");
-                    return;
-                }
-                if (m.TryGetValue(ev.Player, out var primitives))
-                {
-                    foreach (var primitive in primitives)
-                    {
-                        primitive.Destroy();
-                    }
-                    primitives.Clear();
-                }
-
-            }
+            base.RoleRemoved(player);
+            ModelAdd.Clear(player, "test-armor");
+            if (!m.TryGetValue(player, out var primitives)) return;
+            foreach (var primitive in primitives) primitive.Destroy();
+            m.Remove(player);
         }
 
         public override void Destroy()
@@ -68,7 +52,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
             player.Position = new UnityEngine.Vector3(123, 289, 21);
             _ = Timing.CallDelayed(1f, () =>
             {
-                if (true)
+                if (!player.IsDestroyed && Check(player))
                 {
                     ModelAdd.start(player, "test-armor");
                     return;

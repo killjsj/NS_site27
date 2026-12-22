@@ -1,13 +1,10 @@
-﻿using Decals;
-using Exiled.API.Extensions;
-using Exiled.API.Features;
-using Exiled.API.Features.Attributes;
-using Exiled.API.Features.Core.UserSettings;
-using Exiled.API.Features.Pickups;
-using Exiled.API.Features.Spawn;
-using Exiled.API.Features.Toys;
-using Exiled.CustomItems.API.Features;
-using Exiled.Events.EventArgs.Player;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Pickup = LabApi.Features.Wrappers.Pickup;
+using Primitive = LabApi.Features.Wrappers.PrimitiveObjectToy;
+using Log = LabApi.Features.Console.Logger;
+using LabApi.Events.Handlers;
+using LabApi.Events.Arguments.PlayerEvents;
+using Decals;
 using Footprinting;
 using InventorySystem.Items.Firearms.Modules;
 using MapGeneration.StaticHelpers;
@@ -34,7 +31,7 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
 
         public override string ModuleName => "SpeedBuilditem";
 
-        [CustomItem(ItemType.GrenadeFlash)]
+        [HeavyItem(ItemType.GrenadeFlash)]
         public class SpeedBuildItem : CustomItemPlus
         {
 
@@ -44,12 +41,11 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
             public override string Description { get; set; }
             public override Vector3 Scale { get => new(0.5f, 0.5f, 0.5f); set => base.Scale = value; }
             public override float Weight { get; set; } = 1f;
-            public override SpawnProperties SpawnProperties { get; set; } = new SpawnProperties()
-            {
-            };
             public override void Destroy()
             {
                 IUnsubscribeEvents();
+                instance = null;
+                SettingManager.Instance?.MenuCache.RemoveAll(x => x.Id == ytButton || x.Id == ytKey);
                 base.Destroy();
             }
             public override void Init()
@@ -61,11 +57,11 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
             }
             private static readonly int ytKey = 1238123;
             private static readonly int ytButton = 1238121;
-            public void ChangingRole(ChangingRoleEventArgs ev)
+            public void ChangingRole(PlayerChangingRoleEventArgs ev)
             {
                 var b = SettingManager.Instance.MenuCache.First(x => x.Id == ytButton);
                 var k = SettingManager.Instance.MenuCache.First(x => x.Id == ytKey);
-                if (ev.Player.Role.Type.IsScp())
+                if (ev.Player.Role.IsScp())
                 {
                     _ = SettingManager.Instance.Unregister(ev.Player, new SettingBase[] { b, k });
                 }
@@ -125,20 +121,20 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
             }
             protected void ISubscribeEvents()
             {
-                Exiled.Events.Handlers.Player.ThrownProjectile += OnDroppedItem;
-                Exiled.Events.Handlers.Player.ChangingRole += ChangingRole;
+                PlayerEvents.ThrewProjectile += OnDroppedItem;
+                PlayerEvents.ChangingRole += ChangingRole;
             }
             protected void IUnsubscribeEvents()
             {
-                Exiled.Events.Handlers.Player.ThrownProjectile -= OnDroppedItem;
-                Exiled.Events.Handlers.Player.ChangingRole -= ChangingRole;
+                PlayerEvents.ThrewProjectile -= OnDroppedItem;
+                PlayerEvents.ChangingRole -= ChangingRole;
             }
 
-            public void OnDroppedItem(ThrownProjectileEventArgs ev)
+            public void OnDroppedItem(PlayerThrewProjectileEventArgs ev)
             {
-                if (Check(ev.Pickup))
+                if (Check(ev.Projectile) || Check(ev.ThrowableItem))
                 {
-                    ev.Pickup.Base.gameObject.AddComponent<Builder>().init(ev.Pickup, ev.Player.Rotation, ev.Player);
+                    ev.Projectile.Base.gameObject.AddComponent<Builder>().init(ev.Projectile, ev.Player.Rotation, ev.Player);
                 }
             }
         }
@@ -294,24 +290,22 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
 
         public static void CreateBunker(Vector3 pos, Quaternion rot)
         {
-            Primitive p = Primitive.Get(Object.Instantiate(Primitive.Prefab));
+            Primitive p = Primitive.Create(networkSpawn: false);
             p.Position = pos;
             p.Base.NetworkPrimitiveType = PrimitiveType.Cube;
             p.Rotation = rot;
             p.Scale = new Vector3(2.3f, 2.3f, 0.3f);
             p.Color = Color.gray;
-            p.Collidable = true;
-            p.Visible = true;
+            p.Flags = AdminToys.PrimitiveFlags.Visible | AdminToys.PrimitiveFlags.Collidable;
             p.Spawn();
 
-            Primitive i = Primitive.Get(Object.Instantiate(Primitive.Prefab));
+            Primitive i = Primitive.Create(networkSpawn: false);
             i.Position = pos;
             i.Base.NetworkPrimitiveType = PrimitiveType.Sphere;
             i.Rotation = rot;
             i.Scale = new Vector3(5, 5, 5);
             i.Color = Color.red;
-            i.Collidable = false;
-            i.Visible = false;
+            i.Flags = AdminToys.PrimitiveFlags.None;
             if (!i.GameObject.TryGetComponent(out SphereCollider boxCollider))
             {
                 boxCollider = i.GameObject.AddComponent<SphereCollider>();
@@ -361,19 +355,19 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
                     return false;
                 }
                 LastAttacker = attackerDamageHandler.Attacker;
-                Player attacker = Player.Get(attackerDamageHandler.Attacker);
+                Player attacker = Player.Get(attackerDamageHandler.Attacker.Hub);
                 ServerDamageWindow(damage);
                 if (handler is MicroHidDamageHandler)
                 {
                     return true;
                 }
 
-                if (attacker.CurrentItem != null)
+                if (attacker?.CurrentItem != null)
                 {
-                    if (attacker.CurrentItem is Exiled.API.Features.Items.Firearm firearm)
+                    if (attacker.CurrentItem is LabApi.Features.Wrappers.FirearmItem firearm)
                     {
                         {
-                            if (firearm.HitscanHitregModule is HitscanHitregModuleBase hitscan)
+                            if (firearm.Base.Modules.OfType<HitscanHitregModuleBase>().FirstOrDefault() is HitscanHitregModuleBase hitscan)
                             {
                                 var mod = (ImpactEffectsModule)typeof(HitscanHitregModuleBase).GetField("_impactEffectsModule", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(hitscan);
                                 if (mod != null)
@@ -437,13 +431,13 @@ namespace NS_site27_heavy.Modules.Weapons.SpeedBuildItem
 
         public override void OnEnable()
         {
-            Exiled.Events.Handlers.Server.RoundStarted += OnRoundStart;
+            ServerEvents.RoundStarted += OnRoundStart;
 
         }
 
         public override void OnDisable()
         {
-            Exiled.Events.Handlers.Server.RoundStarted -= OnRoundStart;
+            ServerEvents.RoundStarted -= OnRoundStart;
         }
     }
 

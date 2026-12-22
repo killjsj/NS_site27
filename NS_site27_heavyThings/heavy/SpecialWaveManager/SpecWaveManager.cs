@@ -1,4 +1,7 @@
-﻿using Exiled.API.Features;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Round = LabApi.Features.Wrappers.Round;
+using Log = LabApi.Features.Console.Logger;
+using LabApi.Events.Handlers;
 using MEC;
 using NS_site27_api.Modules.PlayerManagement;
 using NS_site27_heavy.Core;
@@ -20,15 +23,15 @@ namespace NS_site27_heavy.heavy.SpecialWaveManager
         public static List<SpecialWave> RegWaves = new();
         public static bool IsInAnim = false;
         private static bool StartingWave;
-        public static bool CanStartSpawn => !IsInAnim && Round.InProgress && WaveSpawner.AnyPlayersAvailable && !StartingWave;
+        public static bool CanStartSpawn => !IsInAnim && Round.IsRoundInProgress && WaveSpawner.AnyPlayersAvailable && !StartingWave;
         private CoroutineHandle loop;
         public override void OnDisable()
         {
             PlayerManagerDisplayKitHUD.BuildSpawnUIEvent -= PlayerHUDManager_BuildSpawnUIEvent;
             RestartingRound();
-            Exiled.Events.Handlers.Server.WaitingForPlayers -= WaitingForPlayers;
-            Exiled.Events.Handlers.Server.RoundStarted -= RoundStarted;
-            Exiled.Events.Handlers.Server.RestartingRound -= RestartingRound;
+            ServerEvents.WaitingForPlayers -= WaitingForPlayers;
+            ServerEvents.RoundStarted -= RoundStarted;
+            ServerEvents.RoundRestarted -= RestartingRound;
             foreach (var item in RegWaves)
             {
                 if (item is INeedInitWave i)
@@ -36,16 +39,18 @@ namespace NS_site27_heavy.heavy.SpecialWaveManager
                     i.Deinit();
                 }
             }
+            RegWaves.Clear();
+            Ins = null;
         }
 
         public override void OnEnable()
         {
             PlayerManagerDisplayKitHUD.BuildSpawnUIEvent += PlayerHUDManager_BuildSpawnUIEvent;
             Ins = this;
-            Exiled.Events.Handlers.Server.WaitingForPlayers += WaitingForPlayers;
-            Exiled.Events.Handlers.Server.RoundStarted += RoundStarted;
-            Exiled.Events.Handlers.Server.RestartingRound += RestartingRound;
-            var assembly = Assembly.GetCallingAssembly();
+            ServerEvents.WaitingForPlayers += WaitingForPlayers;
+            ServerEvents.RoundStarted += RoundStarted;
+            ServerEvents.RoundRestarted += RestartingRound;
+            var assembly = typeof(SpecWaveManager).Assembly;
             var moduleTypes = assembly.GetTypes()
                 .Where(t => !t.IsAbstract && !t.IsInterface && typeof(SpecialWave).IsAssignableFrom(t))
                 .ToList();
@@ -79,7 +84,7 @@ namespace NS_site27_heavy.heavy.SpecialWaveManager
         }
         private void PlayerHUDManager_BuildSpawnUIEvent(PlayerManagerDisplayKitHUD.UILocate locate, ref StringBuilder AppendString)
         {
-            if (!Round.IsStarted)
+            if (!Round.IsRoundStarted)
             {
                 return;
             }
@@ -191,7 +196,7 @@ namespace NS_site27_heavy.heavy.SpecialWaveManager
                 LabApi.Events.Handlers.ServerEvents.OnWaveRespawning(LabEvent);
                 if (LabEvent.IsAllowed)
                 {
-                    WaitingToSpawn = LabEvent.SpawningPlayers.Select(Player.Get).ToList();
+                    WaitingToSpawn = LabEvent.SpawningPlayers.ToList();
                     {
                         var (spawnSuccess, spawnedPlayers) = item.SpawnPlayers(WaitingToSpawn);
                         if (spawnSuccess)
@@ -204,10 +209,9 @@ namespace NS_site27_heavy.heavy.SpecialWaveManager
                             {
                                 countedWave2.RemainCount--;
                             }
-                            var LabEvented = new LabApi.Events.Arguments.ServerEvents.WaveRespawnedEventArgs(item, spawnedPlayers.Select(x => LabApi.Features.Wrappers.Player.Get(x.ReferenceHub)).ToList());
+                            var LabEvented = new LabApi.Events.Arguments.ServerEvents.WaveRespawnedEventArgs(item, spawnedPlayers);
                             LabApi.Events.Handlers.ServerEvents.OnWaveRespawned(LabEvented);
 
-                            Exiled.Events.Handlers.Server.OnRespawnedTeam(item, spawnedPlayers.Select(x => x.ReferenceHub).ToList());
                             Log.Info($"[SWM] spawned wave {item.GetType().Name}");
                         }
                         else
@@ -231,7 +235,7 @@ namespace NS_site27_heavy.heavy.SpecialWaveManager
         {
             while (true)
             {
-                if (Round.IsStarted)
+                if (Round.IsRoundStarted)
                 {
                     foreach (var item in RegWaves)
                     {

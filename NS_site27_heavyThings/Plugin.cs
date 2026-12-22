@@ -1,55 +1,60 @@
+using Log = LabApi.Features.Console.Logger;
+using LabApi.Events.Handlers;
 using CommandSystem;
-using Exiled.API.Enums;
-using Exiled.API.Features;
-using Exiled.CustomItems.API.Features;
-using Exiled.CustomRoles.API.Features;
 using HarmonyLib;
 using NS_site27_heavy.Core;
 using NS_site27_heavy.heavy.SpecialWaveManager;
 using System;
 using System.Linq;
 using System.Reflection;
-using PlayerHandlers = Exiled.Events.Handlers.Player;
-using ServerHandlers = Exiled.Events.Handlers.Server;
-
+using NS_site27_api.Modules.CustomRolePlus;
+using LabApi.Loader.Features.Plugins.Enums;
 
 namespace NS_site27_heavy
 {
-    public class Plugin : Exiled.API.Features.Plugin<PluginConfig>
+    public class Plugin : LabApi.Loader.Features.Plugins.Plugin<PluginConfig>
     {
         public override string Name => "NS_site27_heavy";
         public override string Author => "killjsj";
-        public override PluginPriority Priority => PluginPriority.Low;
+        public override string Description => "Site27 special waves, roles, items and abilities";
+        public override Version RequiredApiVersion => LabApi.Features.LabApiProperties.CurrentVersion;
+        public override LoadPriority Priority => LoadPriority.Low;
 
         public static Plugin Instance { get; private set; }
 
-        public override void OnEnabled()
+        public override void Enable()
         {
+            if (Config?.IsEnabled == false || Instance != null) return;
             Instance = this;
             HeavyCorePlugin.Instance = this;
             Log.Info("NS_site27 <color=red>heavy</color> plugin starting...");
 
-            ModuleConfigManager.Initialize(this);
-            HeavyCorePlugin.Harmony = new Harmony("NS_site27.plugin.heavy");
-            HeavyCorePlugin.Harmony.PatchAll();
+            try
+            {
+                ModuleConfigManager.Initialize(this);
+                HeavyCorePlugin.Harmony = new Harmony("NS_site27.plugin.heavy");
+                HeavyCorePlugin.Harmony.PatchAll(typeof(Plugin).Assembly);
+                DiscoverAndLoadModules();
+                Registry.Enable();
+            }
+            catch
+            {
+                Disable();
+                throw;
+            }
 
-            DiscoverAndLoadModules();
-            _ = CustomRole.RegisterRoles(false);
-
-            ServerHandlers.WaitingForPlayers += OnWaitingForPlayers;
-            ServerHandlers.RestartingRound += OnRestartingRound;
-            PlayerHandlers.Left += OnPlayerLeft;
-            _ = CustomItem.RegisterItems();
-
+            ServerEvents.WaitingForPlayers += OnWaitingForPlayers;
+            ServerEvents.RoundRestarted += OnRestartingRound;
             Log.Info($"NS_site27 heavy plugin enabled with {HeavyCorePlugin.Modules.Count} modules.");
-            base.OnEnabled();
         }
 
-        public override void OnDisabled()
+        public override void Disable()
         {
-            ServerHandlers.WaitingForPlayers -= OnWaitingForPlayers;
-            ServerHandlers.RestartingRound -= OnRestartingRound;
-            PlayerHandlers.Left -= OnPlayerLeft;
+            if (Instance != this) return;
+            ServerEvents.WaitingForPlayers -= OnWaitingForPlayers;
+            ServerEvents.RoundRestarted -= OnRestartingRound;
+            Registry.Disable();
+            HeavyCorePlugin.RestartingRound();
 
             foreach (var module in HeavyCorePlugin.Modules.Reverse<IModule>())
             {
@@ -58,39 +63,18 @@ namespace NS_site27_heavy
             }
 
             HeavyCorePlugin.Modules.Clear();
-            HeavyCorePlugin.Harmony.UnpatchAll();
+            HeavyCorePlugin.Harmony?.UnpatchAll(HeavyCorePlugin.Harmony.Id);
             HeavyCorePlugin.Harmony = null;
             HeavyCorePlugin.Instance = null;
 
             Log.Info("NS_site27 plugin heavy disabled.");
-            base.OnDisabled();
-        }
-
-        public override void OnReloaded()
-        {
-            HeavyCorePlugin.Harmony.UnpatchAll();
-            HeavyCorePlugin.Harmony.PatchAll();
-
-            foreach (var module in HeavyCorePlugin.Modules)
-            {
-                try
-                {
-                    if (!module.IsEnabled)
-                    {
-                        continue;
-                    }
-
-                    module.OnDisable();
-                    module.OnEnable();
-                }
-                catch (Exception ex) { Log.Error($"Error reloading module {module.ModuleName}: {ex}"); }
-            }
-            base.OnReloaded();
+            Instance = null;
+            ModuleConfigManager.ClearCache();
         }
 
         public static void DiscoverAndLoadModules()
         {
-            var assembly = Assembly.GetCallingAssembly();
+            var assembly = typeof(Plugin).Assembly;
             var moduleTypes = assembly.GetTypes()
                 .Where(t => !t.IsAbstract && !t.IsInterface && typeof(IModule).IsAssignableFrom(t))
                 .ToList();
@@ -128,9 +112,6 @@ namespace NS_site27_heavy
             HeavyCorePlugin.RestartingRound();
         }
 
-        private void OnPlayerLeft(Exiled.Events.EventArgs.Player.LeftEventArgs ev)
-        {
-        }
     }
 
     [CommandHandler(typeof(RemoteAdminCommandHandler))]

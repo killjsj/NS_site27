@@ -1,6 +1,5 @@
-﻿using CommandSystem;
-using Exiled.API.Features;
-using Exiled.API.Features.Attributes;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using CommandSystem;
 using MEC;
 using NS_site27_api.Modules.CustomRolePlus;
 using PlayerRoles;
@@ -9,7 +8,6 @@ using System;
 
 namespace NS_site27_heavy.heavy.Module.dage
 {
-    [CustomRole(PlayerRoles.RoleTypeId.Tutorial)]
     public class MainRole : CustomRolePlus
     {
         public override uint Id { get; set; } = 9213;
@@ -39,7 +37,7 @@ namespace NS_site27_heavy.heavy.Module.dage
             player.Position = new UnityEngine.Vector3(123, 289, 21);
             _ = Timing.CallDelayed(1f, () =>
             {
-                if (player.Role.Base is IFpcRole fpc)
+                if (player.RoleBase is IFpcRole fpc)
                 {
 
                 }

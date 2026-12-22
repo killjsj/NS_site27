@@ -1,4 +1,4 @@
-﻿using Exiled.API.Features;
+﻿using Player = LabApi.Features.Wrappers.Player;
 using PlayerRoles;
 using Respawning.Config;
 using Respawning.Waves;

@@ -1,8 +1,7 @@
-﻿using AdminToys;
+﻿using Room = LabApi.Features.Wrappers.Room;
+using Log = LabApi.Features.Console.Logger;
+using AdminToys;
 using CommandSystem;
-using Exiled.API.Extensions;
-using Exiled.API.Features;
-using Exiled.API.Features.Roles;
 using MEC;
 using PlayerRoles;
 using PlayerRoles.FirstPersonControl;
@@ -56,11 +55,11 @@ namespace Next_generationSite_27.UnionP
                 {
                     case "rot":
                         {
-                            var n = Room.Get(Exiled.API.Enums.RoomType.HczNuke);
+                            var n = Room.Get(MapGeneration.RoomName.HczNuke).FirstOrDefault();
                             if (n != null)
                             {
-                                item.CachedTransform.position = n.transform.position;
-                                item.CachedTransform.rotation = n.transform.rotation;
+                                item.CachedTransform.position = n.Transform.position;
+                                item.CachedTransform.rotation = n.Transform.rotation;
                                 Log.Info($"item:{item.CachedTransform} {item.CachedTransform.position},n:{n}");
                             }
                             break;
@@ -113,7 +112,7 @@ namespace Next_generationSite_27.UnionP
 
                     panel.surfaceText.Network_textFormat= message;
                     panel.hczText.Network_textFormat = message;
-                    response += $" hcz:{hczText.CachedTransform.position},room:{Room.Get(Exiled.API.Enums.RoomType.HczNuke)}";
+                    response += $" hcz:{hczText.CachedTransform.position},room:{Room.Get(MapGeneration.RoomName.HczNuke).FirstOrDefault()}";
                 }
                 else
                 {

@@ -1,6 +1,6 @@
-﻿using CommandSystem;
-using Exiled.API.Enums;
-using Exiled.API.Features;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using NS_site27_heavy.Core;
+using CommandSystem;
 using MEC;
 using Mirror;
 using NetworkManagerUtils.Dummies;
@@ -46,8 +46,7 @@ namespace NS_site27_heavy.heavy.Module.Testing
                                 }
                                 if (!f)
                                 {
-                                    h = Spawn("", RoleTypeId.Scp079, true, Vector3.zero).ReferenceHub;
-                                    h.roleManager.ServerSetRole(RoleTypeId.Scp079, RoleChangeReason.None);
+                                    h = GameServices.SpawnDummy("", RoleTypeId.Scp079, true, Vector3.zero).ReferenceHub;
                                     _ = Timing.CallDelayed(0.3f, () =>
                                     {
                                         writer.WriteReferenceHub(h);
@@ -69,7 +68,7 @@ namespace NS_site27_heavy.heavy.Module.Testing
                                         writer.WriteBytes(networkWriterPooled.buffer, 0, num);
                                         player.Connection.Send(writer.ToArraySegment());
                                         NetworkWriterPool.Return(writer);
-                                        NetworkServer.Destroy(h.gameObject);
+                                        GameServices.DestroyDummy(Player.Get(h));
                                     });
                                     break;
                                 }
@@ -98,21 +97,6 @@ namespace NS_site27_heavy.heavy.Module.Testing
                     }
                 }
             }
-        }
-        public static Npc Spawn(string name, RoleTypeId role = RoleTypeId.None, bool ignored = false, Vector3? position = null)
-        {
-            Npc npc = new(DummyUtils.SpawnDummy(name));
-            _ = Timing.CallDelayed(0.2f, delegate
-            {
-                npc.Role.Set(role, SpawnReason.ForceClass, position.HasValue ? RoleSpawnFlags.AssignInventory : RoleSpawnFlags.All);
-            });
-            if (ignored)
-            {
-                _ = Round.IgnoredPlayers.Add(npc.ReferenceHub);
-            }
-            npc.ReferenceHub.serverRoles.NetworkHideFromPlayerList = true;
-            Player.Dictionary.Add(npc.GameObject, npc);
-            return npc;
         }
         [CommandHandler(typeof(RemoteAdminCommandHandler))]
         public class Spawn079IndCommand : ICommand

@@ -1,11 +1,11 @@
-﻿using CommandSystem;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Item = LabApi.Features.Wrappers.Item;
+using Pickup = LabApi.Features.Wrappers.Pickup;
+using Log = LabApi.Features.Console.Logger;
+using NS_site27_heavy.Core;
+using CommandSystem;
 using Decals;
 using DrawableLine;
-using Exiled.API.Extensions;
-using Exiled.API.Features;
-using Exiled.API.Features.Attributes;
-using Exiled.API.Features.Spawn;
-using Exiled.CustomItems.API.Features;
 using InventorySystem.Items;
 using InventorySystem.Items.Autosync;
 using InventorySystem.Items.Firearms.Modules;
@@ -23,16 +23,13 @@ using System.Linq;
 using UnityEngine;
 using Utils;
 using Utils.Networking;
-using Item = Exiled.API.Features.Items.Item;
-using Pickup = Exiled.API.Features.Pickups.Pickup;
-using Player = Exiled.API.Features.Player;
 using Time = UnityEngine.Time;
 
 namespace Next_generationSite_27.UnionP.Turret
 {
     internal class Builder : MonoBehaviour
     {
-        public Exiled.API.Features.Pickups.Pickup pickup = null;
+        public LabApi.Features.Wrappers.Pickup pickup = null;
         public Quaternion playerRotation;
         public Player Owner = null;
         private void OnCollisionEnter(Collision collision)
@@ -220,7 +217,7 @@ namespace Next_generationSite_27.UnionP.Turret
 
                         writer.WriteRelativePosition(hitPoint);
                         writer.WriteRelativePosition(startRaycastPoint);
-                        writer.WriteByte((byte)Onwer.Role.Team);
+                        writer.WriteByte((byte)Onwer.Team);
                         return;
                     }
                 }
@@ -228,7 +225,7 @@ namespace Next_generationSite_27.UnionP.Turret
         }
         public void CreateTracer(RaycastHit Info)
         {
-            SpawnTrace(Info, shotPoint.transform.position, Onwer.Role.Team);
+            SpawnTrace(Info, shotPoint.transform.position, Onwer.Team);
             SpawnDecal(Info.point, shotPoint.transform.position, DecalPoolType.Bullet);
 
             new DrawableLineMessage(0.2f, Color.white, new Vector3[2] { shotPoint.transform.position, Info.point }).SendToAuthenticated();
@@ -246,7 +243,7 @@ namespace Next_generationSite_27.UnionP.Turret
         protected void OnDestroy()
         {
             PlayerRoleManager.OnRoleChanged -= OnRoleChanged;
-            Map.ExplodeEffect(turretModelpos, Exiled.API.Enums.ProjectileType.Flashbang);
+            GameServices.ExplodeEffect(turretModelpos, ItemType.GrenadeFlash);
         }
         private void OnRoleChanged(ReferenceHub hub, PlayerRoleBase prevrole, PlayerRoleBase newrole)
         {
@@ -361,26 +358,11 @@ namespace Next_generationSite_27.UnionP.Turret
                 float smoothFactor = 5f;
                 point.transform.rotation = Quaternion.Slerp(point.transform.rotation, targetRotation, Time.deltaTime * smoothFactor);
             }
-            try
+            if (Text != null)
             {
-                foreach (var player in Player.Enumerable)
-                {
-                    if (player == null)
-                    {
-                        continue;
-                    }
-
-                    var isfriend = player == null || !player.IsAlive || player == Onwer ||
-                        player.Role.Team == Onwer.Role.Team ||
-                        !HitboxIdentity.IsDamageable(Onwer.ReferenceHub, player.ReferenceHub);
-                    var text = $"<color={(ammoLeft <= 0 ? "yellow" : (isfriend ? "green" : "red"))}>{ammoLeft}/{totalAmmo} {hp}hp";
-                    MirrorExtensions.SendFakeSyncVar(player, Text.netIdentity, typeof(AdminToys.TextToy), "Network_textFormat", text);
-
-                }
-            }
-            catch (Exception e)
-            {
-                Log.Error(e);
+                var label = LabApi.Features.Wrappers.TextToy.Get(Text);
+                if (label != null)
+                    label.TextFormat = $"<color={(ammoLeft <= 0 ? "yellow" : "green")}>{ammoLeft}/{totalAmmo} {hp}hp</color>";
             }
 
             if (limiter.Ready)
@@ -428,10 +410,10 @@ namespace Next_generationSite_27.UnionP.Turret
             }
 
             Locking = null;
-            foreach (var player in Player.Enumerable)
+            foreach (var player in Player.List)
             {
                 if (player == null || !player.IsAlive || player == Onwer ||
-                    player.Role.Team == Onwer.Role.Team ||
+                    player.Team == Onwer.Team ||
                     !HitboxIdentity.IsDamageable(Onwer.ReferenceHub, player.ReferenceHub))
                 {
                     continue;
@@ -499,7 +481,7 @@ namespace Next_generationSite_27.UnionP.Turret
                         return;
                     }
                     CreateTracer(target.Hit);
-                    Onwer.ShowHitMarker();
+                    Onwer.SendHitMarker();
                 }
                 catch (Exception e)
                 {
@@ -521,7 +503,7 @@ namespace Next_generationSite_27.UnionP.Turret
         }
     }
 
-    [CustomItem(ItemType.Coin)]
+    [HeavyItem(ItemType.Coin)]
     public class TurretItem : CustomItemPlus
     {
         public static uint TurretId = 9178;
@@ -529,7 +511,6 @@ namespace Next_generationSite_27.UnionP.Turret
         public override string Name { get => "炮塔"; set { } }
         public override string Description { get => "使用后在5米内表面创建炮台"; set { } }
         public override float Weight { get => 11; set { } }
-        public override SpawnProperties SpawnProperties { get; set; } = new SpawnProperties();
         public static TurretItem Instance;
         public override void Init()
         {
@@ -579,12 +560,12 @@ namespace Next_generationSite_27.UnionP.Turret
                 }
                 Owner = Player.Get(list[0]);
             }
-            if (runner.KickPower < 12)
+            if (runner.ReferenceHub.serverRoles.KickPower < 12)
             {
-                response = "你没权 （pass_player.KickPower < 12）";
+                response = "你没权 （pass_player.ReferenceHub.serverRoles.KickPower < 12）";
                 return false;
             }
-            _ = Turret.Create(Owner.CameraTransform.position, Vector3.right, Owner);
+            _ = Turret.Create(Owner.Camera.position, Vector3.right, Owner);
             response = $"done!";
             return true;
 

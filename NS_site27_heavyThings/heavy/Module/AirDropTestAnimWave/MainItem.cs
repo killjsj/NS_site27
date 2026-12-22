@@ -1,9 +1,7 @@
-﻿using AdminToys;
-using Exiled.API.Features;
-using Exiled.API.Features.Attributes;
-using Exiled.API.Features.Spawn;
-using Exiled.Events.EventArgs.Player;
-using Exiled.Events.EventArgs.Scp1509;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using LabApi.Events.Handlers;
+using LabApi.Events.Arguments.PlayerEvents;
+using AdminToys;
 using InventorySystem.Items;
 using MEC;
 using NS_site27_api.Modules.CustomRolePlus;
@@ -16,7 +14,7 @@ using UnityEngine;
 
 namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 {
-    [CustomItem(ItemType.SCP1509)]
+    [HeavyItem(ItemType.SCP1509)]
     internal class chixiao : CustomItemPlus
     {
         public static chixiao Ins;
@@ -27,35 +25,34 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
         public override float Weight { get => 3f; set { } }
         public static int cuseId = 0;
         public Dictionary<int, List<Player>> HasDamage = new();
-        public override SpawnProperties SpawnProperties { get => new(); set { } }
         public override void Init()
         {
-            Exiled.Events.Handlers.Scp1509.TriggeringAttack += TriggeringAttack;
-            Exiled.Events.Handlers.Player.ChangingItem += ChangingItem;
+            PlayerEvents.ProcessingScp1509Message += TriggeringAttack;
+            PlayerEvents.ChangingItem += ChangingItem;
             Type = ItemType.SCP1509;
             Ins = this;
         }
         public override void Destroy()
         {
-            Exiled.Events.Handlers.Scp1509.TriggeringAttack -= TriggeringAttack;
-            Exiled.Events.Handlers.Player.ChangingItem -= ChangingItem;
+            PlayerEvents.ProcessingScp1509Message -= TriggeringAttack;
+            PlayerEvents.ChangingItem -= ChangingItem;
             Ins = null;
             base.Destroy();
         }
-        protected void ChangingItem(ChangingItemEventArgs ev)
+        protected void ChangingItem(PlayerChangingItemEventArgs ev)
         {
-            if (!Check(ev.Player.CurrentItem))
+            if (Check(ev.OldItem))
             {
                 ModelAdd.Clear(ev.Player, "chixiao");
             }
-            if (Check(ev.Item))
+            if (Check(ev.NewItem))
             {
                 ModelAdd.start(ev.Player, "chixiao");
             }
         }
-        protected void TriggeringAttack(TriggeringAttackEventArgs ev)
+        protected void TriggeringAttack(PlayerProcessingScp1509MessageEventArgs ev)
         {
-            if (!Check(ev.Item))
+            if (!ev.IsAllowed || !ev.AllowAttack || ev.Message.ToString() != "Attack" || !Check(ev.Scp1509Item))
             {
                 return;
             }
@@ -106,8 +103,8 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
             {
                 if (HitboxIdentity.IsDamageable(Onwer.ReferenceHub, player.ReferenceHub))
                 {
-                    player.Hurt(new Scp1507DamageHandler(Onwer.Footprint, 33.4f));
-                    Onwer.ShowHitMarker(1.3f);
+                    player.Damage(new Scp1507DamageHandler(new Footprinting.Footprint(Onwer.ReferenceHub), 33.4f));
+                    Onwer.SendHitMarker(1.3f);
                     chixiao.Ins.HasDamage[useId].Add(player);
                 }
             }

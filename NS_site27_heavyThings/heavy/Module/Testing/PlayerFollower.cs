@@ -1,4 +1,4 @@
-using Exiled.API.Features;
+using Player = LabApi.Features.Wrappers.Player;
 using FacilityNavigation;
 using Mirror;
 using PlayerRoles.FirstPersonControl;
@@ -141,7 +141,7 @@ namespace Next_generationSite_27.UnionP
 
             if (DebugDrawPath && _waypoints.Count > 1)
             {
-                Draw.Path(_waypoints.ToArray(), Color.red, RepathInterval + 0.001f, Player.Enumerable.Where(x=>!HitboxIdentity.IsEnemy(x.ReferenceHub,_hub)));
+                NS_site27_api.Core.Draw.Path(_waypoints.ToArray(), Color.red, RepathInterval + 0.001f, Player.List.Where(x=>!HitboxIdentity.IsEnemy(x.ReferenceHub,_hub)));
             }
         }
 
@@ -178,7 +178,7 @@ namespace Next_generationSite_27.UnionP
         {
             if (DebugDrawPath)
             {
-                Draw.Line(pos, targetPos, Color.green, 0.05f, Player.Enumerable.Where(x => !HitboxIdentity.IsEnemy(x.ReferenceHub, _hub)));
+                NS_site27_api.Core.Draw.Line(pos, targetPos, Color.green, 0.05f, Player.List.Where(x => !HitboxIdentity.IsEnemy(x.ReferenceHub, _hub)));
             }
 
             Vector3 dir = targetPos - pos;

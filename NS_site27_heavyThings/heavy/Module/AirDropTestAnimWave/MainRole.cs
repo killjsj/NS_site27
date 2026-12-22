@@ -1,12 +1,10 @@
-﻿using Exiled.API.Features;
-using Exiled.API.Features.Attributes;
-using Exiled.Events.EventArgs.Player;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using LabApi.Events.Arguments.PlayerEvents;
 using NS_site27_api.Modules.CustomRolePlus;
 using PlayerRoles;
 
 namespace NS_site27_heavy.heavy.Module.AirDrop
 {
-    [CustomRole(PlayerRoles.RoleTypeId.NtfCaptain)]
     public class MainRole : CustomRolePlus
     {
         public override uint Id { get; set; } = 371932;
@@ -26,7 +24,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
             base.RoleAdded(player);
             player.Position = new UnityEngine.Vector3(123, 289, 21);
         }
-        public void cr(ChangingRoleEventArgs ev)
+        public void cr(PlayerChangingRoleEventArgs ev)
         {
             if (Check(ev.Player))
             {

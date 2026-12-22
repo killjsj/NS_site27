@@ -1,11 +1,12 @@
-﻿using CustomPlayerEffects;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Item = LabApi.Features.Wrappers.Item;
+using Pickup = LabApi.Features.Wrappers.Pickup;
+using Primitive = LabApi.Features.Wrappers.PrimitiveObjectToy;
+using LabApi.Events.Handlers;
+using LabApi.Events.Arguments.PlayerEvents;
+using NS_site27_heavy.Core;
+using CustomPlayerEffects;
 using DrawableLine;
-using Exiled.API.Features;
-using Exiled.API.Features.Attributes;
-using Exiled.API.Features.Items;
-using Exiled.API.Features.Spawn;
-using Exiled.API.Features.Toys;
-using Exiled.Events.EventArgs.Player;
 using Footprinting;
 using Interactables;
 using Interactables.Interobjects.DoorUtils;
@@ -24,7 +25,7 @@ using Utils.Networking;
 
 namespace NS_site27_heavy.heavy.Module.Weapons
 {
-    [CustomItem(ItemType.Coin)]
+    [HeavyItem(ItemType.Coin)]
     public class OnceTimeRailgun : CustomItemPlus
     {
         public override uint Id { get; set; } = 12334;
@@ -32,7 +33,6 @@ namespace NS_site27_heavy.heavy.Module.Weapons
         public override string Name { get; set; } = "Toaru Kagaku no Railgun";
         public override string Description { get; set; } = "";
         public override float Weight { get; set; } = 1f;
-        public override SpawnProperties SpawnProperties { get; set; } = null;
         protected override void OnAcquired(Player player, Item item, bool displayMessage)
         {
             base.OnAcquired(player, item, displayMessage);
@@ -40,23 +40,23 @@ namespace NS_site27_heavy.heavy.Module.Weapons
         protected override void SubscribeEvents()
         {
             base.SubscribeEvents();
-            Exiled.Events.Handlers.Player.ChangingRole += OnChangingRole;
-            Exiled.Events.Handlers.Player.PickingUpItem += PickingUpItem;
+            PlayerEvents.ChangingRole += OnChangingRole;
+            PlayerEvents.PickingUpItem += PickingUpItem;
         }
         protected override void UnsubscribeEvents()
         {
-            Exiled.Events.Handlers.Player.ChangingRole -= OnChangingRole;
-            Exiled.Events.Handlers.Player.PickingUpItem -= PickingUpItem;
+            PlayerEvents.ChangingRole -= OnChangingRole;
+            PlayerEvents.PickingUpItem -= PickingUpItem;
             base.UnsubscribeEvents();
         }
-        public void PickingUpItem(PickingUpItemEventArgs ev)
+        public void PickingUpItem(PlayerPickingUpItemEventArgs ev)
         {
             if (ev.Pickup.Type == ItemType.Coin)
             {
                 ev.Player.Inventory.UserInventory.ReserveAmmo[ItemType.Coin] = (ushort)(GetRemainAmmo(ev.Player) + 1);
             }
         }
-        public void OnChangingRole(ChangingRoleEventArgs ev)
+        public void OnChangingRole(PlayerChangingRoleEventArgs ev)
         {
             if (ev.Player == null)
             {
@@ -94,13 +94,13 @@ namespace NS_site27_heavy.heavy.Module.Weapons
         }
         protected Ray ForwardRay(Player p)
         {
-            Transform playerCameraReference = p.CameraTransform;
+            Transform playerCameraReference = p.Camera;
             return new Ray(playerCameraReference.position + (playerCameraReference.forward * 0.2f), playerCameraReference.forward);
 
         }
         public void CreateTracer(RaycastHit Info, Player p)
         {
-            new DrawableLineMessage(1.1f, new Color(1, 1, 1, 0.5f), new Vector3[2] { p.CameraTransform.position - (Vector3.up * 0.3f) + (p.CameraTransform.forward * 0.2f), Info.point }).SendToAuthenticated();
+            new DrawableLineMessage(1.1f, new Color(1, 1, 1, 0.5f), new Vector3[2] { p.Camera.position - (Vector3.up * 0.3f) + (p.Camera.forward * 0.2f), Info.point }).SendToAuthenticated();
         }
         public static float ExplosionRad = 1.2f;
         private const float BaseDamage = 500f; private const float DoorBaseDamage = 100f;
@@ -115,8 +115,8 @@ namespace NS_site27_heavy.heavy.Module.Weapons
             {
                 float radius = ExplosionRad;
                 Collider[] hitColliders = Physics.OverlapSphere(position, radius, HitscanHitregModuleBase.HitregMask);
-                var p = Primitive.Create(position, null, new Vector3(radius, radius, radius), false);
-                p.Collidable = false;
+                var p = Primitive.Create(position, Quaternion.identity, new Vector3(radius, radius, radius), networkSpawn: false);
+                p.Flags = AdminToys.PrimitiveFlags.Visible;
                 p.Color = new Color(1, 1, 1, 0.25f);
                 p.Type = PrimitiveType.Sphere;
                 p.Spawn();
@@ -326,8 +326,8 @@ namespace NS_site27_heavy.heavy.Module.Weapons
                 return;
             }
             CreateTracer(raycastHit, player);
-            Map.ExplodeEffect(raycastHit.point, Exiled.API.Enums.ProjectileType.Flashbang);
-            Explode(player.Footprint, raycastHit.point, ExplosionType.Grenade);
+            GameServices.ExplodeEffect(raycastHit.point, ItemType.GrenadeFlash);
+            Explode(new Footprinting.Footprint(player.ReferenceHub), raycastHit.point, ExplosionType.Grenade);
             player.Inventory.UserInventory.ReserveAmmo[ItemType.Coin] -= 1;
             player.Inventory.SendAmmoNextFrame = true;
         }

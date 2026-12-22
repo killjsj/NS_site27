@@ -1,5 +1,7 @@
+using Player = LabApi.Features.Wrappers.Player;
+using Log = LabApi.Features.Console.Logger;
+using NS_site27_heavy.Core;
 using AdminToys;
-using Exiled.API.Features;
 using MEC;
 using NS_site27_heavy.heavy.Module.FpcSpoofing;
 using PlayerRoles.FirstPersonControl;
@@ -158,19 +160,19 @@ namespace NS_site27_heavy.heavy.Module.dage
                 {
                     Log.Info("Kill!");
                     killed = true;
-                    Exiled.API.Features.Map.ExplodeEffect(cam.transform.position, Exiled.API.Enums.ProjectileType.FragGrenade);
-                    Exiled.API.Features.Map.ExplodeEffect(cam.transform.position, Exiled.API.Enums.ProjectileType.Flashbang);
+                    GameServices.ExplodeEffect(cam.transform.position, ItemType.GrenadeHE);
+                    GameServices.ExplodeEffect(cam.transform.position, ItemType.GrenadeFlash);
                     int c = 0;
                     foreach (var item in guas)
                     {
                         c++;
                         item.Kill("封10年");
-                        if (item != null && item.IsAlive && item.Role.Base is IFpcRole fpc)
+                        if (item != null && item.IsAlive && item.RoleBase is IFpcRole fpc)
                         {
                             fpc.FpcModule.Motor.GravityController.Gravity = FpcGravityController.DefaultGravity;
                         }
                     }
-                    Exiled.API.Features.Cassie.MessageTranslated("", $"{c}个玩家 被暂时封号,共10年");
+                    LabApi.Features.Wrappers.Cassie.Message("", $"{c}个玩家 被暂时封号,共10年");
                 }
             }
             else
@@ -183,7 +185,7 @@ namespace NS_site27_heavy.heavy.Module.dage
                     }
 
                     item.Position = cam.transform.position;
-                    if (item.Role.Base is IFpcRole fpc)
+                    if (item.RoleBase is IFpcRole fpc)
                     {
                         fpc.FpcModule.Motor.GravityController.Gravity = Vector3.zero;
                     }

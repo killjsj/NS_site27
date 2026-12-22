@@ -1,7 +1,7 @@
-using Exiled.API.Features;
-using Exiled.API.Features.Items;
+using Player = LabApi.Features.Wrappers.Player;
+using Item = LabApi.Features.Wrappers.Item;
 using MEC;
-using NS_site27_api.Core;
+using NS_site27_heavy.Core;
 using NS_site27_api.Modules.SettingManagement;
 using PlayerRoles.Subroutines;
 using System;
@@ -62,7 +62,7 @@ namespace NS_site27_heavy.Modules.Abilities
             }
 
             DoneCooldown.Trigger(WaitForDoneTime);
-            _ = CorePlugin.RunCoroutine(CooldownStart());
+            _ = HeavyCorePlugin.RunCoroutine(CooldownStart());
         }
 
         public IEnumerator<float> CooldownStart()
@@ -82,6 +82,7 @@ namespace NS_site27_heavy.Modules.Abilities
             }
         }
 
+        protected CoroutineHandle resetHandle;
         public IEnumerator<float> CooldownReset()
         {
             while (true)
@@ -119,7 +120,7 @@ namespace NS_site27_heavy.Modules.Abilities
 
         private void InitSetting()
         {
-            if (CorePlugin.Instance == null)
+            if (HeavyCorePlugin.Instance == null)
             {
                 return;
             }
@@ -129,7 +130,7 @@ namespace NS_site27_heavy.Modules.Abilities
                 keyId, Name, KeyCode, Des,
                 (pressedPlayer, isPressed) =>
                 {
-                    if (activeAbilities.TryGetValue(pressedPlayer, out List<ItemKeyAbility> abilities))
+                    if (isPressed && activeAbilities.TryGetValue(pressedPlayer, out List<ItemKeyAbility> abilities))
                     {
                         foreach (ItemKeyAbility a in abilities.Where(x => x.KeyCode == KeyCode).ToList())
                         {
@@ -172,15 +173,17 @@ namespace NS_site27_heavy.Modules.Abilities
                 activeAbilities[player].Add(this);
             }
 
-            _ = CorePlugin.RunCoroutine(CooldownReset());
+            resetHandle = HeavyCorePlugin.RunCoroutine(CooldownReset());
         }
 
         public virtual void Uninit(Player player)
         {
+            if (resetHandle.IsRunning) Timing.KillCoroutines(resetHandle);
             SettingManager.Instance?.UnregisterForPlayer(player, setting);
             if (activeAbilities.TryGetValue(player, out List<ItemKeyAbility> list))
             {
                 _ = list.Remove(this);
+                if (list.Count == 0) activeAbilities.Remove(player);
             }
         }
     }

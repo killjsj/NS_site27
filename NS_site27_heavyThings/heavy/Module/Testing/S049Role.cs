@@ -1,6 +1,6 @@
-﻿using Exiled.API.Features;
-using Exiled.API.Features.Attributes;
-using Exiled.Events.EventArgs.Player;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Door = LabApi.Features.Wrappers.Door;
+using NS_site27_heavy.Core;
 using MEC;
 using Next_generationSite_27.UnionP;
 using NS_site27_api.Modules.CustomRolePlus;
@@ -11,7 +11,6 @@ using UnityEngine;
 
 namespace NS_site27_heavy.heavy.Module.AirDrop
 {
-    [CustomRole(PlayerRoles.RoleTypeId.Scp049)]
     public class S049Role : CustomRolePlus
     {
         public override uint Id { get; set; } = 37193221;
@@ -33,19 +32,12 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
             base.RoleAdded(player);
         }
         public static Dictionary<Player, List<BetterZombie>> pbz = new();
-        public void cr(ChangingRoleEventArgs ev)
+        protected override void RoleRemoved(Player player)
         {
-            if (Check(ev.Player))
-            {
-                if (pbz.TryGetValue(ev.Player, out var zombies))
-                {
-                    foreach (var item in zombies)
-                    {
-                        item.Zombie.Destroy();
-                    }
-                    _ = pbz.Remove(ev.Player);
-                }
-            }
+            base.RoleRemoved(player);
+            if (!pbz.TryGetValue(player, out var zombies)) return;
+            pbz.Remove(player);
+            foreach (var zombie in zombies) GameServices.DestroyDummy(zombie.Zombie);
         }
 
         public override void Destroy()
@@ -79,7 +71,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
                 if (S049Role.pbz.TryGetValue(player, out var zombies))
                 {
                     _ = zombies.Remove(bz);
-                    bz.Zombie.Destroy();
+                    GameServices.DestroyDummy(bz.Zombie);
                 }
             });
             return true;
@@ -112,7 +104,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
                 zombies = new();
                 S049Role.pbz[player] = zombies;
             }
-            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
+            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 if (raycast.collider.TryGetComponent<IDestructible>(out var destructible))

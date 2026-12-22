@@ -1,19 +1,22 @@
+using Player = LabApi.Features.Wrappers.Player;
+using Round = LabApi.Features.Wrappers.Round;
+using Log = LabApi.Features.Console.Logger;
+using LabApi.Events.Arguments.PlayerEvents;
 using CommandSystem;
-using Exiled.API.Features;
-using Exiled.Events.EventArgs.Player;
 using MEC;
-using NS_site27_api.Core;
+using NS_site27_heavy.Core;
 using NS_site27_api.Modules.MessageModule;
 using PlayerRoles;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Windows.Input;
+using System.Linq;
+using LabApi.Events.Handlers;
+using HarmonyLib;
 using UnityEngine;
 using Utils;
 using ICommand = CommandSystem.ICommand;
-using Player = Exiled.API.Features.Player;
-using PlayerHandlers = Exiled.Events.Handlers.Player;
+using PlayerHandlers = LabApi.Events.Handlers.PlayerEvents;
 
 namespace NS_site27_heavy.Modules.Duel
 {
@@ -49,12 +52,13 @@ namespace NS_site27_heavy.Modules.Duel
 
         private static void Bc(Player p, string msg, ushort dur)
         {
-            LabApi.Features.Wrappers.Player.Get(p.ReferenceHub).AddHint("DuelModule", dur, x => new MsgUpdateResult() { Content = msg, Title = "决斗", NoticeCircleColor = Color.green });
+            if (p == null || p.IsDestroyed) return;
+            p.AddHint("DuelModule", dur, x => new MsgUpdateResult() { Content = msg, Title = "决斗", NoticeCircleColor = Color.green });
         }
 
         public static IEnumerator<float> BattleLoop()
         {
-            while (Round.IsStarted)
+            while (Round.IsRoundStarted)
             {
                 try
                 {
@@ -99,8 +103,8 @@ namespace NS_site27_heavy.Modules.Duel
         {
             var from = req.From ?? (string.IsNullOrEmpty(req.FromBackup) ? null : Player.Get(req.FromBackup));
             var to = req.To ?? (string.IsNullOrEmpty(req.ToBackup) ? null : Player.Get(req.ToBackup));
-            LabApi.Features.Wrappers.Player.Get(from.ReferenceHub)?.RemoveHint(REQUEST_KEY);
-            LabApi.Features.Wrappers.Player.Get(to.ReferenceHub)?.RemoveHint(REQUEST_KEY);
+            from?.RemoveHint(REQUEST_KEY);
+            to?.RemoveHint(REQUEST_KEY);
             Bc(from, $"<size=20>{reason}</size>", 3);
             Bc(to, $"<size=20>{reason}</size>", 3);
         }
@@ -114,28 +118,33 @@ namespace NS_site27_heavy.Modules.Duel
 
             TempFlag = true;
             ActiveBattle = new CurrentBattle { From = from, To = to, Type = req.Type };
-            LabApi.Features.Wrappers.Player.Get(from.ReferenceHub)?.RemoveHint(REQUEST_KEY);
-            LabApi.Features.Wrappers.Player.Get(to.ReferenceHub)?.RemoveHint(REQUEST_KEY);
-            Bc(from, $"<size=25>与{to.DisplayNickname}的决斗开始!类型:{req.Type}</size>", 5);
-            Bc(to, $"<size=25>与{from.DisplayNickname}的决斗开始!类型:{req.Type}</size>", 5);
+            from?.RemoveHint(REQUEST_KEY);
+            to?.RemoveHint(REQUEST_KEY);
+            Bc(from, $"<size=25>与{to.DisplayName}的决斗开始!类型:{req.Type}</size>", 5);
+            Bc(to, $"<size=25>与{from.DisplayName}的决斗开始!类型:{req.Type}</size>", 5);
             SetupBattle(from, to, req.Type);
         }
 
         private static void SetupBattle(Player from, Player to, BattleType type)
         {
-            from.Role.Set(RoleTypeId.Tutorial);
-            to.Role.Set(RoleTypeId.Tutorial);
+            from.SetRole(RoleTypeId.Tutorial);
+            to.SetRole(RoleTypeId.Tutorial);
             _ = Timing.CallDelayed(0.1f, () =>
             {
+                if (ActiveBattle.From != from || ActiveBattle.To != to || from.IsDestroyed || to.IsDestroyed) return;
                 IsBattling = true;
                 int hp = type == BattleType.Gun ? 500 : 300;
+                from.MaxHealth = to.MaxHealth = hp;
                 from.Health = hp; to.Health = hp;
-                from.SetFriendlyFire(RoleTypeId.Tutorial, 1);
-                to.SetFriendlyFire(RoleTypeId.Tutorial, 1);
                 switch (type)
                 {
                     case BattleType.JailBird: for (int i = 0; i < 3; i++) { _ = from.AddItem(ItemType.Jailbird); _ = to.AddItem(ItemType.Jailbird); } break;
-                    case BattleType.Gun: _ = from.AddItem(ItemType.GunE11SR); _ = from.AddItem(ItemType.Ammo556x45); _ = from.AddItem(ItemType.Ammo556x45); _ = from.AddItem(ItemType.Ammo556x45); _ = to.AddItem(ItemType.GunE11SR); _ = to.AddItem(ItemType.Ammo556x45); _ = to.AddItem(ItemType.Ammo556x45); _ = to.AddItem(ItemType.Ammo556x45); break;
+                    case BattleType.Gun:
+                        from.AddItem(ItemType.GunE11SR);
+                        to.AddItem(ItemType.GunE11SR);
+                        from.AddAmmo(ItemType.Ammo556x45, 90);
+                        to.AddAmmo(ItemType.Ammo556x45, 90);
+                        break;
                 }
                 _ = from.AddItem(ItemType.Medkit); _ = to.AddItem(ItemType.Medkit);
             });
@@ -145,15 +154,14 @@ namespace NS_site27_heavy.Modules.Duel
         {
             if (winner == null || loser == null) { ActiveBattle = new CurrentBattle(); IsBattling = TempFlag = false; return; }
             var badge = DuelBadgeGen(winner);
-            Bc(winner, $"<size=27>赢了{loser.DisplayNickname}!对方将获得称号{badge}</size>", 10);
-            Bc(loser, $"<size=27>输了{winner.DisplayNickname}!获得称号{badge}</size>", 10);
-            Exiled.API.Features.Cassie.MessageTranslated("pitch_0.2 " + winner.DisplayNickname + " 击败了 " + loser.DisplayNickname, "");
+            Bc(winner, $"<size=27>赢了{loser.DisplayName}!对方将获得称号{badge}</size>", 10);
+            Bc(loser, $"<size=27>输了{winner.DisplayName}!获得称号{badge}</size>", 10);
+            LabApi.Features.Wrappers.Cassie.Message("pitch_0.2 " + winner.DisplayName + " 击败了 " + loser.DisplayName, "");
             PlayerBadges[loser.UserId] = DuelBadgeGen(winner, false);
             ActiveBattle = new CurrentBattle(); IsBattling = TempFlag = false;
             try { winner.ClearItems(); loser.ClearItems(); } catch { }
-            try { winner.Role.Set(RoleTypeId.Spectator); loser.Role.Set(RoleTypeId.Spectator); } catch { }
-            try { _ = winner.TryRemoveFriendlyFire(RoleTypeId.Tutorial); _ = loser.TryRemoveFriendlyFire(RoleTypeId.Tutorial); } catch { }
-            BadgeCoroutines.Add(CorePlugin.RunCoroutine(BadgeShowLoop(loser)));
+            try { winner.SetRole(RoleTypeId.Spectator); loser.SetRole(RoleTypeId.Spectator); } catch { }
+            BadgeCoroutines.Add(HeavyCorePlugin.RunCoroutine(BadgeShowLoop(loser)));
         }
 
         public static string DuelBadgeGen(Player winner, bool html = true)
@@ -173,7 +181,7 @@ namespace NS_site27_heavy.Modules.Duel
             {
                 try { player.ReferenceHub.serverRoles.SetText(badgeText); player.ReferenceHub.serverRoles.Network_myText = badgeText; player.ReferenceHub.serverRoles.SetColor("yellow"); player.ReferenceHub.serverRoles.Network_myColor = "yellow"; } catch { }
             }
-            while (player != null && player.IsConnected && Round.IsStarted)
+            while (player != null && player.IsOnline && Round.IsRoundStarted)
             {
                 if (PlayerBadges.TryGetValue(player.UserId, out badgeText))
                 {
@@ -184,7 +192,7 @@ namespace NS_site27_heavy.Modules.Duel
                 }
                 else
                 {
-                    try { player.Group.BadgeText = null; player.ReferenceHub.serverRoles.Network_myText = null; } catch { }
+                    try { player.ReferenceHub.serverRoles.Network_myText = null; } catch { }
                     yield break;
                 }
                 yield return Timing.WaitForSeconds(2f);
@@ -192,7 +200,7 @@ namespace NS_site27_heavy.Modules.Duel
             NS_site27_api.Modules.PlayerManagement.PlayerStateManager.IgnoredUpdatePlayers.Remove(player.UserId);
         }
 
-        public static void OnDied(DyingEventArgs ev)
+        public static void OnDied(PlayerDyingEventArgs ev)
         {
             if (!IsBattling || ev.Player == null || ev.Attacker == null)
             {
@@ -207,7 +215,7 @@ namespace NS_site27_heavy.Modules.Duel
             }
         }
 
-        public static void OnLeft(LeftEventArgs ev)
+        public static void OnLeft(PlayerLeftEventArgs ev)
         {
             if (!IsBattling || ev.Player == null)
             {
@@ -218,15 +226,15 @@ namespace NS_site27_heavy.Modules.Duel
             {
                 Player loser = ev.Player, winner = loser == ActiveBattle.From ? ActiveBattle.To : ActiveBattle.From;
                 var badge = DuelBadgeGen(winner);
-                Exiled.API.Features.Cassie.MessageTranslated("pitch_0.2 " + loser.DisplayNickname + " 逃跑了", "");
-                Bc(winner, $"<size=27>赢了{loser.DisplayNickname}!对方将获得称号{badge}</size>", 10);
+                LabApi.Features.Wrappers.Cassie.Message("pitch_0.2 " + loser.DisplayName + " 逃跑了", "");
+                Bc(winner, $"<size=27>赢了{loser.DisplayName}!对方将获得称号{badge}</size>", 10);
                 PlayerBadges[loser.UserId] = DuelBadgeGen(winner, false);
                 ActiveBattle = new CurrentBattle(); IsBattling = TempFlag = false;
-                try { _ = winner.TryRemoveFriendlyFire(RoleTypeId.Tutorial); winner.Role.Set(RoleTypeId.Spectator); } catch { }
+                try { winner.SetRole(RoleTypeId.Spectator); } catch { }
             }
         }
 
-        public static void OnChangingRole(ChangingRoleEventArgs ev)
+        public static void OnChangingRole(PlayerChangingRoleEventArgs ev)
         {
             if (!IsBattling || ev.Player == null)
             {
@@ -236,20 +244,31 @@ namespace NS_site27_heavy.Modules.Duel
             if (ev.Player == ActiveBattle.From || ev.Player == ActiveBattle.To)
             {
                 Player loser = ev.Player, winner = loser == ActiveBattle.From ? ActiveBattle.To : ActiveBattle.From;
-                Bc(winner, $"<size=27>{loser.DisplayNickname}切换角色,决斗取消</size>", 5);
+                Bc(winner, $"<size=27>{loser.DisplayName}切换角色,决斗取消</size>", 5);
                 Bc(loser, "<size=27>你切换了角色,决斗取消</size>", 5);
                 ActiveBattle = new CurrentBattle(); IsBattling = TempFlag = false;
-                try { _ = winner.TryRemoveFriendlyFire(RoleTypeId.Tutorial); _ = loser.TryRemoveFriendlyFire(RoleTypeId.Tutorial); } catch { }
-                try { winner.Role.Set(RoleTypeId.Spectator); loser.Role.Set(RoleTypeId.Spectator); } catch { }
+                try { winner.SetRole(RoleTypeId.Spectator); loser.SetRole(RoleTypeId.Spectator); } catch { }
             }
         }
 
-        public static void OnVerify(VerifiedEventArgs ev)
+        public static void OnVerify(PlayerJoinedEventArgs ev)
         {
             if (ev.Player != null && PlayerBadges.ContainsKey(ev.Player.UserId))
             {
                 BadgeCoroutines.Add(Timing.RunCoroutine(BadgeShowLoop(ev.Player)));
             }
+        }
+    }
+
+    [HarmonyPatch(typeof(HitboxIdentity), nameof(HitboxIdentity.IsDamageable), typeof(ReferenceHub), typeof(ReferenceHub))]
+    internal static class DuelDamage
+    {
+        private static void Postfix(ReferenceHub __0, ReferenceHub __1, ref bool __result)
+        {
+            if (__result || !DuelManager.IsBattling || __0 == null || __1 == null) return;
+            var battle = DuelManager.ActiveBattle;
+            __result = (__0 == battle.From?.ReferenceHub && __1 == battle.To?.ReferenceHub) ||
+                       (__1 == battle.From?.ReferenceHub && __0 == battle.To?.ReferenceHub);
         }
     }
 
@@ -262,16 +281,26 @@ namespace NS_site27_heavy.Modules.Duel
             PlayerHandlers.Dying += DuelManager.OnDied;
             PlayerHandlers.Left += DuelManager.OnLeft;
             PlayerHandlers.ChangingRole += DuelManager.OnChangingRole;
-            PlayerHandlers.Verified += DuelManager.OnVerify;
-            DuelManager.BattleCoroutines.Add(CorePlugin.RunCoroutine(DuelManager.BattleLoop()));
+            PlayerHandlers.Joined += DuelManager.OnVerify;
+            ServerEvents.RoundStarted += StartLoop;
+            ServerEvents.RoundRestarted += DuelManager.Cleanup;
+            if (Round.IsRoundInProgress) StartLoop();
+        }
+
+        private static void StartLoop()
+        {
+            if (!DuelManager.BattleCoroutines.Any(h => h.IsRunning))
+                DuelManager.BattleCoroutines.Add(HeavyCorePlugin.RunCoroutine(DuelManager.BattleLoop()));
         }
 
         public override void OnDisable()
         {
+            ServerEvents.RoundStarted -= StartLoop;
+            ServerEvents.RoundRestarted -= DuelManager.Cleanup;
             PlayerHandlers.Dying -= DuelManager.OnDied;
             PlayerHandlers.Left -= DuelManager.OnLeft;
             PlayerHandlers.ChangingRole -= DuelManager.OnChangingRole;
-            PlayerHandlers.Verified -= DuelManager.OnVerify;
+            PlayerHandlers.Joined -= DuelManager.OnVerify;
             DuelManager.Cleanup();
         }
     }
@@ -287,7 +316,7 @@ namespace NS_site27_heavy.Modules.Duel
         {
             var player = Player.Get(sender);
             if (player == null || player.IsAlive) { response = "不能发起决斗"; return false; }
-            if (!Round.IsStarted) { response = "未开始"; return false; }
+            if (!Round.IsRoundStarted) { response = "未开始"; return false; }
             if (DuelManager.PlayerBadges.ContainsKey(player.UserId)) { response = "你已经是猫娘了喵"; return false; }
             if (arguments.Count < 1) { response = "用法: startBattle <目标> [0|1]"; return false; }
 
@@ -303,7 +332,7 @@ namespace NS_site27_heavy.Modules.Duel
             }
 
             DuelManager.BattleReqs.Add(new BattleReq { From = player, FromBackup = player.UserId, To = target, ToBackup = target.UserId, Type = bt, stopwatch = Stopwatch.StartNew() });
-            LabApi.Features.Wrappers.Player.Get(target.ReferenceHub)?.AddHint("FlightRequest", 10f, x => new MsgUpdateResult() { Content = $"<size=27>{player.Nickname}发起决斗!类型:{bt}\n.acceptBattle .refuseBattle</size>", Title = "决斗", NoticeCircleColor = Color.green });
+            target?.AddHint("FlightRequest", 10f, x => new MsgUpdateResult() { Content = $"<size=27>{player.Nickname}发起决斗!类型:{bt}\n.acceptBattle .refuseBattle</size>", Title = "决斗", NoticeCircleColor = Color.green });
             response = $"已发送,类型:{bt}"; return true;
         }
     }
@@ -315,7 +344,7 @@ namespace NS_site27_heavy.Modules.Duel
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
             var player = Player.Get(sender);
-            if (player == null || !Round.IsStarted) { response = "failed"; return false; }
+            if (player == null || !Round.IsRoundStarted) { response = "failed"; return false; }
 
             BattleReq found = default; bool ok = false;
             for (int i = 0; i < DuelManager.BattleReqs.Count; i++)
@@ -343,8 +372,8 @@ namespace NS_site27_heavy.Modules.Duel
                 if (DuelManager.BattleReqs[i].To == player || DuelManager.BattleReqs[i].ToBackup == player.UserId)
                 {
                     var from = DuelManager.BattleReqs[i].From;
-                    LabApi.Features.Wrappers.Player.Get(from.ReferenceHub)?.RemoveHint("FlightRequest");
-                    LabApi.Features.Wrappers.Player.Get(from.ReferenceHub)?.AddHint("FlightRequest", 3f, x => new MsgUpdateResult() { Content = $"<size=27>{player.DisplayNickname}拒绝了你的决斗</size>", Title = "决斗", NoticeCircleColor = Color.green });
+                    from?.RemoveHint("FlightRequest");
+                    from?.AddHint("FlightRequest", 3f, x => new MsgUpdateResult() { Content = $"<size=27>{player.DisplayName}拒绝了你的决斗</size>", Title = "决斗", NoticeCircleColor = Color.green });
                 }
             }
             _ = DuelManager.BattleReqs.RemoveAll(x => x.To == player || x.ToBackup == player.UserId);
@@ -359,7 +388,7 @@ namespace NS_site27_heavy.Modules.Duel
         public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
         {
             var player = Player.Get(sender);
-            if (player == null || player.KickPower < 4) { response = "权限不足"; return false; }
+            if (player == null || player.ReferenceHub.serverRoles.KickPower < 4) { response = "权限不足"; return false; }
 
             var list = RAUtils.ProcessPlayerIdOrNamesList(arguments, 0, out _);
             if (list == null || list.Count == 0) { response = "目标无效"; return false; }

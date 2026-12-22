@@ -1,6 +1,7 @@
-using Exiled.API.Features;
+using Player = LabApi.Features.Wrappers.Player;
+using Log = LabApi.Features.Console.Logger;
 using MEC;
-using NS_site27_api.Core;
+using NS_site27_heavy.Core;
 using NS_site27_api.Modules.SettingManagement;
 using PlayerRoles.Subroutines;
 using System;
@@ -8,7 +9,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using SettingBase = NS_site27_api.Modules.SettingManagement.SettingBase;
-//using Player = Exiled
 namespace NS_site27_heavy.Modules.Abilities
 {
     public interface IRegisiterNeeded<T> where T : AbilityBase
@@ -216,7 +216,7 @@ namespace NS_site27_heavy.Modules.Abilities
 
             count--;
             DoneCooldown.Trigger(WaitForDoneTime);
-            _ = CorePlugin.RunCoroutine(CooldownStart());
+            _ = HeavyCorePlugin.RunCoroutine(CooldownStart());
         }
 
         public IEnumerator<float> CooldownStart()
@@ -236,6 +236,7 @@ namespace NS_site27_heavy.Modules.Abilities
             }
         }
 
+        protected CoroutineHandle resetHandle;
         public IEnumerator<float> CooldownReset()
         {
             while (true)
@@ -262,7 +263,7 @@ namespace NS_site27_heavy.Modules.Abilities
         }
         public virtual void InternalRegister()
         {
-            _ = CorePlugin.RunCoroutine(CooldownReset());
+            resetHandle = HeavyCorePlugin.RunCoroutine(CooldownReset());
             count = TotalCount;
         }
 
@@ -277,7 +278,7 @@ namespace NS_site27_heavy.Modules.Abilities
 
         private void InitSetting()
         {
-            if (CorePlugin.Instance == null)
+            if (HeavyCorePlugin.Instance == null)
             {
                 return;
             }
@@ -314,7 +315,7 @@ namespace NS_site27_heavy.Modules.Abilities
                 InitSetting();
             }
 
-            if (CorePlugin.Instance == null)
+            if (HeavyCorePlugin.Instance == null)
             {
                 return;
             }
@@ -335,23 +336,26 @@ namespace NS_site27_heavy.Modules.Abilities
 
         public override void Uninit(Player player)
         {
+            if (resetHandle.IsRunning) Timing.KillCoroutines(resetHandle);
             SettingManager.Instance?.UnregisterForPlayer(player, setting);
 
             if (activeAbilities.TryGetValue(player, out List<KeyAbility> list))
             {
                 _ = list.Remove(this);
+                if (list.Count == 0) activeAbilities.Remove(player);
             }
         }
     }
 
     public abstract class PassAbility : AbilityBase, IRegisiterNeeded<AbilityBase>
     {
+        private CoroutineHandle refreshHandle;
         public Player pass_player;
         public static Dictionary<Player, List<PassAbility>> activeAbilities = new();
         public virtual float checktime => 0.2f;
         public virtual void Init(Player player)
         {
-            _ = CorePlugin.RunCoroutine(Refresher());
+            refreshHandle = HeavyCorePlugin.RunCoroutine(Refresher());
         }
 
         public IEnumerator<float> Refresher()
@@ -388,9 +392,11 @@ namespace NS_site27_heavy.Modules.Abilities
 
         public virtual void Uninit(Player player)
         {
+            if (refreshHandle.IsRunning) Timing.KillCoroutines(refreshHandle);
             if (activeAbilities.TryGetValue(player, out List<PassAbility> list))
             {
                 _ = list.Remove(this);
+                if (list.Count == 0) activeAbilities.Remove(player);
             }
         }
 

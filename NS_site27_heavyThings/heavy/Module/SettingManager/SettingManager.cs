@@ -1,11 +1,10 @@
-using Exiled.API.Features.Core.UserSettings;
 using NS_site27_heavy.Core;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Player = Exiled.API.Features.Player;
-using PlayerHandlers = Exiled.Events.Handlers.Player;
+using Player = LabApi.Features.Wrappers.Player;
+using PlayerHandlers = LabApi.Events.Handlers.PlayerEvents;
 
 namespace NS_site27_api.Modules.SettingManagement
 {
@@ -30,7 +29,7 @@ namespace NS_site27_api.Modules.SettingManagement
             PlayerMenuCache.Clear();
             Instance = null;
         }
-        private void OnPlayerLeft(Exiled.Events.EventArgs.Player.LeftEventArgs ev)
+        private void OnPlayerLeft(LabApi.Events.Arguments.PlayerEvents.PlayerLeftEventArgs ev)
         {
             _ = PlayerMenuCache.Remove(ev.Player);
         }

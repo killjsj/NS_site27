@@ -1,10 +1,9 @@
 ﻿using CustomPlayerEffects;
 using CustomRendering;
 using DrawableLine;
-using Exiled.API.Enums;
-using Exiled.API.Features;
-using Exiled.API.Features.Doors;
-using NS_site27_api.Modules.Abilities;
+using NS_site27_heavy.Core;
+using LabApi.Features.Wrappers;
+using NS_site27_heavy.Modules.Abilities;
 using PlayerRoles.Subroutines;
 using UnityEngine;
 using Utils.Networking;
@@ -31,17 +30,17 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 });
         public override bool OnTrigger()
         {
-            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
+            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
-                var o = Room.Get(raycast.point);
-                if (o && o.Type != RoomType.Surface)
+                var o = Room.GetRoomAtPosition(raycast.point);
+                if (o != null && o.Zone != MapGeneration.FacilityZone.Surface)
                 {
-                    o.LockDown(7);
+                    foreach (var door in o.Doors) GameServices.Lock(door, 7f);
                     foreach (var item in o.Players)
                     {
-                        item.EnableEffect(EffectType.Decontaminating, 7f);
-                        _ = item.EnableEffect<FogControl>(7f);
+                        item.EnableEffect<CustomPlayerEffects.Decontaminating>(1, 7f);
+                        item.EnableEffect<FogControl>(1, 7f);
 
                         item.GetEffect<FogControl>().SetFogType(FogType.Decontamination);
                     }
@@ -83,21 +82,21 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 });
         public override bool OnTrigger()
         {
-            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
+            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
-                var o = Room.Get(raycast.point);
-                if (o && o.Type != RoomType.Surface)
+                var o = Room.GetRoomAtPosition(raycast.point);
+                if (o != null && o.Zone != MapGeneration.FacilityZone.Surface)
                 {
-                    o.Blackout(12);
+                    foreach (var light in o.AllLightControllers) light.FlickerLights(12f);
                     return true;
                 }
                 else
                 {
-                    var d = Door.GetClosest(raycast.point, out float distance);
+                    var d = GameServices.ClosestDoor(raycast.point, out float distance);
                     if (d != null && distance <= 3f)
                     {
-                        d.Lock(12f, DoorLockType.Regular079);
+                        GameServices.Lock(d, 12f);
                         return true;
                     }
                 }
@@ -135,7 +134,7 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 
         public override bool OnTrigger()
         {
-            var r = new Ray(player.CameraTransform.position + (player.CameraTransform.forward * 0.8f), player.CameraTransform.forward);
+            var r = new Ray(player.Camera.position + (player.Camera.forward * 0.8f), player.Camera.forward);
             if (Physics.Raycast(r, out var raycast, 45, HitregMask.Mask))
             {
                 if (raycast.collider.TryGetComponent<IDestructible>(out var destructible))
@@ -197,13 +196,13 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
             if (cd.IsReady)
             {
                 cd.Trigger(2.5);
-                foreach (var p in Player.Enumerable)
+                foreach (var p in Player.List)
                 {
                     if (player != p && Vector3.Distance(player.Position, p.Position) <= 35f)
                     {
                         if (HitboxIdentity.IsEnemy(player.ReferenceHub, p.ReferenceHub))
                         {
-                            new DrawableLineMessage(0.7f, Color.red * new Color(1, 1, 1, 1 - (Vector3.Distance(player.Position, p.Position) / 150) + 0.01f), new Vector3[2] { p.CameraTransform.position + (0.2f * Vector3.down), player.Position }).SendToHubsConditionally(x => x == player.ReferenceHub);
+                            new DrawableLineMessage(0.7f, Color.red * new Color(1, 1, 1, 1 - (Vector3.Distance(player.Position, p.Position) / 150) + 0.01f), new Vector3[2] { p.Camera.position + (0.2f * Vector3.down), player.Position }).SendToHubsConditionally(x => x == player.ReferenceHub);
                         }
                     }
                 }
@@ -236,13 +235,13 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 
         public override bool OnTrigger()
         {
-            foreach (var p in Player.Enumerable)
+            foreach (var p in Player.List)
             {
                 if (player != p && Vector3.Distance(player.Position, p.Position) <= 35f)
                 {
                     if (HitboxIdentity.IsEnemy(player.ReferenceHub, p.ReferenceHub))
                     {
-                        p.Hurt(50f, DamageType.A7);
+                        p.Damage(50f, player);
                     }
                 }
             }
@@ -273,13 +272,13 @@ namespace NS_site27_heavy.heavy.Module.TestWaveAndRole
 
         public override bool OnTrigger()
         {
-            foreach (var p in Player.Enumerable)
+            foreach (var p in Player.List)
             {
                 if (player != p && Vector3.Distance(player.Position, p.Position) <= 35f)
                 {
                     //if (HitboxIdentity.IsEnemy(pass_player.ReferenceHub, p.ReferenceHub))
                     {
-                        new DrawableLineMessage(0.5f, Color.yellow * new Color(1, 1, 1, 1 - (Vector3.Distance(player.Position, p.Position) / 150) + 0.01f), new Vector3[2] { p.CameraTransform.position + (0.2f * Vector3.down), player.Position }).SendToHubsConditionally(x => x == player.ReferenceHub);
+                        new DrawableLineMessage(0.5f, Color.yellow * new Color(1, 1, 1, 1 - (Vector3.Distance(player.Position, p.Position) / 150) + 0.01f), new Vector3[2] { p.Camera.position + (0.2f * Vector3.down), player.Position }).SendToHubsConditionally(x => x == player.ReferenceHub);
                     }
                 }
             }

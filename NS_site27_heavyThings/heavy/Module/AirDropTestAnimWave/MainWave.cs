@@ -1,5 +1,8 @@
-﻿using AdminToys;
-using Exiled.API.Features;
+﻿using Player = LabApi.Features.Wrappers.Player;
+using Log = LabApi.Features.Console.Logger;
+using LabApi.Events.Arguments.PlayerEvents;
+using NS_site27_heavy.Core;
+using AdminToys;
 using HarmonyLib;
 using LabApi.Events.Handlers;
 using MEC;
@@ -12,7 +15,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Player = Exiled.API.Features.Player;
 
 namespace NS_site27_heavy.heavy.Module.AirDrop
 {
@@ -57,7 +59,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
         public bool isPlaying => status != null && phase < EndPhase;
         public bool isUsingCam2 => status != null && phase >= ChangeCameraPhase;
 
-        public Npc dummy;
+        public Player dummy;
         public bool isCreateDummy => status != null && phase >= CreateDummyPhase;
         public bool Jumped = false;
         public bool isJump => status != null && phase >= JumpPhase;
@@ -103,7 +105,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
             if (ParaSo != null && dummy != null)
             {
                 ParaAnim.transform.parent = dummy.GameObject.transform;
-                if (dummy.Role.Base is IFpcRole fpc)
+                if (dummy.RoleBase is IFpcRole fpc)
                 {
                     if (fpc.FpcModule.CharacterModelInstance is not AnimatedCharacterModel animatedCharacterModel)
                     {
@@ -189,20 +191,18 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
 
         public override (bool success, List<Player> spawnedPlayers) SpawnPlayers(List<Player> WaitingToSpawn)
         {
-            foreach (var item in WaitingToSpawn)
+            var spawned = WaitingToSpawn.Where(player => S049Role.r?.AddRole(player) == true).ToList();
+            foreach (var item in CurrentSpawning ?? new HashSet<Player>())
             {
-                S049Role.r.AddRole(item);
-            }
-            foreach (var item in CurrentSpawning)
-            {
-                if (item.Role.Base is IFpcRole i)
+                if (item.RoleBase is IFpcRole i)
                 {
                     i.FpcModule.Motor.GravityController.Gravity = FpcGravityController.DefaultGravity;
                 }
-                item.DisableEffect(Exiled.API.Enums.EffectType.Invigorated);
+                item.DisableEffect<CustomPlayerEffects.Invigorated>();
+                item.DisableEffect<CustomPlayerEffects.Fade>();
             }
-            _ = CurrentSpawning.RemoveWhere(WaitingToSpawn.Contains);
-            return (true, WaitingToSpawn);
+            CurrentSpawning?.RemoveWhere(spawned.Contains);
+            return (spawned.Count > 0, spawned);
         }
 
         void INeedInitWave.Deinit()
@@ -265,9 +265,9 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
                         {
                             if (dummy == null)
                             {
-                                dummy = Npc.Spawn("anim", PlayerRoles.RoleTypeId.Tutorial, true);
+                                dummy = GameServices.SpawnDummy("anim", PlayerRoles.RoleTypeId.Tutorial, true);
                             }
-                            if (dummy?.Role?.Base is IFpcRole fpcRole)
+                            if (dummy?.RoleBase is IFpcRole fpcRole)
                             {
                                 fpcRole.FpcModule.Motor.GravityController.Gravity = Vector3.zero;
                                 fpcRole.FpcModule.ServerOverridePosition(DummyGameObject.CachedTransform.position);
@@ -276,7 +276,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
                         }
                         else if (isDestroyParaAndKillDummyPhase && !killed)
                         {
-                            dummy?.Destroy();
+                            GameServices.DestroyDummy(dummy);
                             dummy = null;
                             StopPara();
                             killed = true;
@@ -284,7 +284,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
                         if (isJump && !Jumped)
                         {
                             Jumped = true;
-                            if (dummy?.Role?.Base is IFpcRole fpcRole)
+                            if (dummy?.RoleBase is IFpcRole fpcRole)
                             {
                                 fpcRole.FpcModule.Motor.JumpController.ForceJump(5f);
                             }
@@ -303,13 +303,13 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
                                     continue;
                                 }
 
-                                if (player.Role.Base is IFpcRole i)
+                                if (player.RoleBase is IFpcRole i)
                                 {
                                     i.FpcModule.Motor.GravityController.Gravity = Vector3.zero;
                                     i.FpcModule.ServerOverridePosition(usingCamera.CachedTransform.position);
                                 }
-                                player.EnableEffect(Exiled.API.Enums.EffectType.Invigorated);
-                                _ = player.EnableEffect(Exiled.API.Enums.EffectType.Fade, 255, 0);
+                                player.EnableEffect<CustomPlayerEffects.Invigorated>();
+                                player.EnableEffect<CustomPlayerEffects.Fade>(255);
                                 player.CurrentItem = null;
                                 player.Rotation = usingCamera.Rotation;
                             }
@@ -335,7 +335,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
             }
             foreach (var item in CurrentSpawning)
             {
-                if (item.Role.Base is IFpcRole i && i.FpcModule.Motor.GravityController.Gravity == Vector3.zero)
+                if (item.RoleBase is IFpcRole i && i.FpcModule.Motor.GravityController.Gravity == Vector3.zero)
                 {
                     i.FpcModule.Motor.GravityController.Gravity = FpcGravityController.DefaultGravity;
                 }
@@ -354,7 +354,7 @@ namespace NS_site27_heavy.heavy.Module.AirDrop
             this.OnPlayDone = OnPlayDone;
             foreach (var item in WaitingToSpawn)
             {
-                item.RoleManager.ServerSetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None);
+                item.SetRole(PlayerRoles.RoleTypeId.Tutorial, PlayerRoles.RoleChangeReason.None);
                 _ = CurrentSpawning.Add(item);
             }
             CreatePara();

@@ -1,6 +1,7 @@
-﻿using Achievements;
+﻿using Warhead = LabApi.Features.Wrappers.Warhead;
+using Room = LabApi.Features.Wrappers.Room;
+using Achievements;
 using AudioManagerAPI.Defaults;
-using Exiled.API.Features;
 using Interactables.Interobjects.DoorUtils;
 using LabApi.Events.Arguments.WarheadEvents;
 using LabApi.Events.Handlers;
@@ -144,7 +145,7 @@ namespace NS_site27_heavy.heavy.Module.Testing
             }
             foreach (var i in Room.List)
             {
-                i.Color = newC;
+                foreach (var light in i.AllLightControllers) light.OverrideLightsColor = newC;
             }
         }
 

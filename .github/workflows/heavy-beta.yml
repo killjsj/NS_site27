@@ -1,0 +1,23 @@
+name: Heavy SCP SL 15.0 smoke test
+on:
+  push:
+    branches: [feature/heavy-labapi]
+    paths:
+      - .github/workflows/heavy-beta.yml
+      - NS_site27_heavyThings/test_public_beta.py
+      - 'NS_site27*/**/*.cs'
+      - 'NS_site27*/*.csproj'
+      - 'NS_site27*/packages.config'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@v2
+      - run: python NS_site27_heavyThings/verify_labapi.py
+      - run: python -u NS_site27_heavyThings/test_public_beta.py

@@ -373,6 +373,7 @@
     <Compile Include="Modules\HarmonyPatches\Patches\NtfSpawnWavePatch.cs" />
     <Compile Include="Modules\HarmonyPatches\Patches\NetworkPatches.cs" />
     <Compile Include="Modules\HarmonyPatches\Patches\ScpPatches.cs" />
+    <Compile Include="Modules\HarmonyPatches\Patches\RagdollPatch.cs" />
     <Compile Include="Modules\PlayerManagement\PlayerManagementModule.cs" />
     <Compile Include="Modules\PlayerManagement\PlayerManagementConfig.cs" />
     <Compile Include="Modules\PlayerManagement\PlayerDataManager.cs" />
